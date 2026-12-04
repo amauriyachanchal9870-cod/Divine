@@ -658,7 +658,7 @@ class AuthController extends GetxController {
         final request = http.MultipartRequest('POST', Uri.parse('https://catbox.moe/user/api.php'));
         request.fields['reqtype'] = 'fileupload';
         request.files.add(await http.MultipartFile.fromPath('fileToUpload', file.path));
-        final streamedResponse = await client.send(request).timeout(const Duration(seconds: 45));
+        final streamedResponse = await client.send(request).timeout(const Duration(seconds: 25));
         final responseData = await streamedResponse.stream.bytesToString();
         print("✅ [Catbox] Status: ${streamedResponse.statusCode} | Body: $responseData");
         if (streamedResponse.statusCode == 200) {
@@ -675,7 +675,95 @@ class AuthController extends GetxController {
       print("❌ [Catbox] EXCEPTION: $e\n$s");
     }
 
-    // Server 3: ImgBB multipart retry
+    // Server 3: Litterbox (Catbox alternate upload endpoint - accepts PDFs & all files)
+    try {
+      final client = http.Client();
+      try {
+        final request = http.MultipartRequest('POST', Uri.parse('https://litterbox.catbox.moe/resources/internals/api.php'));
+        request.fields['reqtype'] = 'fileupload';
+        request.fields['time'] = '72h';
+        request.files.add(await http.MultipartFile.fromPath('fileToUpload', file.path));
+        final streamedResponse = await client.send(request).timeout(const Duration(seconds: 25));
+        final responseData = await streamedResponse.stream.bytesToString();
+        print("✅ [Litterbox] Status: ${streamedResponse.statusCode} | Body: $responseData");
+        if (streamedResponse.statusCode == 200) {
+          final url = responseData.trim();
+          if (url.startsWith('https://litter.catbox.moe/')) {
+            print("✅ [Litterbox] Upload SUCCESS: $url");
+            return url;
+          }
+        }
+      } finally {
+        client.close();
+      }
+    } catch (e, s) {
+      print("❌ [Litterbox] EXCEPTION: $e\n$s");
+    }
+
+    // Server 4: tmpfiles.org (Accepts PDF, images, all documents — direct download/view link)
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse('https://tmpfiles.org/api/v1/upload'));
+      request.files.add(await http.MultipartFile.fromPath('file', file.path));
+      final streamedResponse = await request.send().timeout(const Duration(seconds: 25));
+      final responseData = await streamedResponse.stream.bytesToString();
+      print("✅ [Tmpfiles] Status: ${streamedResponse.statusCode} | Body: $responseData");
+      if (streamedResponse.statusCode == 200) {
+        final jsonResp = jsonDecode(responseData);
+        if (jsonResp['status'] == 'success') {
+          final rawUrl = jsonResp['data']?['url']?.toString();
+          if (rawUrl != null && rawUrl.isNotEmpty) {
+            final directUrl = rawUrl.replaceFirst('https://tmpfiles.org/', 'https://tmpfiles.org/dl/');
+            print("✅ [Tmpfiles] Upload SUCCESS: $directUrl");
+            return directUrl;
+          }
+        }
+      }
+    } catch (e, s) {
+      print("❌ [Tmpfiles] EXCEPTION: $e\n$s");
+    }
+
+    // Server 5: pixeldrain.com (Global CDN for all file types including PDF)
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse('https://pixeldrain.com/api/file'));
+      request.files.add(await http.MultipartFile.fromPath('file', file.path));
+      final streamedResponse = await request.send().timeout(const Duration(seconds: 25));
+      final responseData = await streamedResponse.stream.bytesToString();
+      print("✅ [Pixeldrain] Status: ${streamedResponse.statusCode} | Body: $responseData");
+      if (streamedResponse.statusCode == 200 || streamedResponse.statusCode == 201) {
+        final jsonResp = jsonDecode(responseData);
+        final fileId = jsonResp['id']?.toString();
+        if (fileId != null && fileId.isNotEmpty) {
+          final url = 'https://pixeldrain.com/api/file/$fileId';
+          print("✅ [Pixeldrain] Upload SUCCESS: $url");
+          return url;
+        }
+      }
+    } catch (e, s) {
+      print("❌ [Pixeldrain] EXCEPTION: $e\n$s");
+    }
+
+    // Server 6: file.io (Alternative direct file uploader)
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse('https://file.io'));
+      request.files.add(await http.MultipartFile.fromPath('file', file.path));
+      final streamedResponse = await request.send().timeout(const Duration(seconds: 20));
+      final responseData = await streamedResponse.stream.bytesToString();
+      print("✅ [File.io] Status: ${streamedResponse.statusCode} | Body: $responseData");
+      if (streamedResponse.statusCode == 200) {
+        final jsonResp = jsonDecode(responseData);
+        if (jsonResp['success'] == true) {
+          final link = jsonResp['link']?.toString();
+          if (link != null && link.isNotEmpty) {
+            print("✅ [File.io] Upload SUCCESS: $link");
+            return link;
+          }
+        }
+      }
+    } catch (e, s) {
+      print("❌ [File.io] EXCEPTION: $e\n$s");
+    }
+
+    // Server 7: ImgBB multipart retry (IMAGES ONLY)
     if (!isPdf && imgbbKey != 'YOUR_IMGBB_API_KEY_HERE' && imgbbKey.isNotEmpty) {
       try {
         final request = http.MultipartRequest(
@@ -683,7 +771,7 @@ class AuthController extends GetxController {
           Uri.parse('https://api.imgbb.com/1/upload?key=$imgbbKey'),
         );
         request.files.add(await http.MultipartFile.fromPath('image', file.path));
-        final streamedResponse = await request.send().timeout(const Duration(seconds: 45));
+        final streamedResponse = await request.send().timeout(const Duration(seconds: 30));
         final responseData = await streamedResponse.stream.bytesToString();
         print("✅ [ImgBB-retry] Status: ${streamedResponse.statusCode} | Body: $responseData");
         if (streamedResponse.statusCode == 200) {
@@ -773,10 +861,10 @@ class AuthController extends GetxController {
         newList.add(await _processFileUploads(item));
       }
       return newList;
-    } else if (value is Map<String, dynamic>) {
+    } else if (value is Map) {
       Map<String, dynamic> newMap = {};
       for (var entry in value.entries) {
-        newMap[entry.key] = await _processFileUploads(entry.value);
+        newMap[entry.key.toString()] = await _processFileUploads(entry.value);
       }
       return newMap;
     }
@@ -837,23 +925,227 @@ class AuthController extends GetxController {
         }
       });
 
+      // Mirror MOA & AOA documents under all commonly expected backend keys
+      final moaVal = processedData['moaAoaDocs'] ??
+          processedData['moa_aoa_docs'] ??
+          processedData['moaAoaDocuments'] ??
+          processedData['moaDocuments'] ??
+          processedData['moaAoa'] ??
+          processedData['moa'] ??
+          processedData['trustDeedDocuments'];
+      dynamic cleanMoaVal = moaVal;
+      if (moaVal is List) {
+        cleanMoaVal = moaVal.where((e) => e != null && e.toString().trim().isNotEmpty).toList();
+      }
+      if (cleanMoaVal != null) {
+        final List<String> moaList = (cleanMoaVal is List)
+            ? List<String>.from(cleanMoaVal.map((e) => e.toString().trim()).where((s) => s.isNotEmpty))
+            : (cleanMoaVal.toString().trim().isNotEmpty ? [cleanMoaVal.toString().trim()] : []);
+        mapData['moaAoaDocs'] = moaList;
+        mapData['moa_aoa_docs'] = moaList;
+        mapData['moaAoaDocuments'] = cleanMoaVal;
+        mapData['moaDocuments'] = cleanMoaVal;
+        mapData['moaAoa'] = cleanMoaVal;
+        mapData['moa'] = cleanMoaVal;
+        mapData['trustDeedDocuments'] = cleanMoaVal;
+        if (cleanMoaVal is List && cleanMoaVal.isNotEmpty) {
+          mapData['moaDocument'] = cleanMoaVal.first;
+          mapData['moaDoc'] = cleanMoaVal.first;
+          mapData['moaCertificate'] = cleanMoaVal.first;
+        } else if (cleanMoaVal is String && cleanMoaVal.isNotEmpty) {
+          mapData['moaDocument'] = cleanMoaVal;
+          mapData['moaDoc'] = cleanMoaVal;
+          mapData['moaCertificate'] = cleanMoaVal;
+        }
+      }
+
+      // Mirror PAN document under all commonly expected backend keys
+      final panDocVal = processedData['panDocument'] ?? processedData['panImage'] ?? processedData['panDoc'];
+      if (panDocVal != null && panDocVal.toString().isNotEmpty) {
+        mapData['panDocument'] = panDocVal;
+        mapData['panImage'] = panDocVal;
+        mapData['panDoc'] = panDocVal;
+        mapData['panCertificate'] = panDocVal;
+      }
+
+      // Mirror TAN document under all commonly expected backend keys
+      final tanDocVal = processedData['tanDocument'] ?? processedData['tanImage'] ?? processedData['tanDoc'];
+      if (tanDocVal != null && tanDocVal.toString().isNotEmpty) {
+        mapData['tanDocument'] = tanDocVal;
+        mapData['tanImage'] = tanDocVal;
+        mapData['tanDoc'] = tanDocVal;
+        mapData['tanCertificate'] = tanDocVal;
+      }
+
+      // Mirror Authority Letter under both top-level and nested formFiller
+      final authLetterDirect = processedData['authorityLetter'] ??
+          processedData['authorityLetterDoc'] ??
+          processedData['authorityLetterImage'] ??
+          processedData['boardResolution'] ??
+          processedData['authorityDocument'];
+      if (authLetterDirect != null && authLetterDirect.toString().trim().isNotEmpty) {
+        final authVal = authLetterDirect.toString().trim();
+        mapData['authorityLetter'] = authVal;
+        mapData['authorityLetterDoc'] = authVal;
+        mapData['authorityLetterImage'] = authVal;
+        mapData['authorityLetterUrl'] = authVal;
+        mapData['boardResolution'] = authVal;
+        mapData['authorityDocument'] = authVal;
+        mapData['letterOfAuthority'] = authVal;
+      }
+
+      // Mirror Form Filler under nested and top-level fields
+      final fillerVal = processedData['formFiller'] ?? processedData['formFillerDetails'] ?? processedData['fillerDetails'];
+      if (fillerVal != null) {
+        mapData['formFiller'] = fillerVal;
+        mapData['formFillerDetails'] = fillerVal;
+        mapData['fillerDetails'] = fillerVal;
+        if (fillerVal is Map) {
+          final f = fillerVal;
+          if (f['name'] != null && f['name'].toString().trim().isNotEmpty) {
+            mapData['fillerName'] = f['name'].toString().trim();
+            mapData['authorizedPerson'] = f['name'].toString().trim();
+          }
+          if (f['designationRole'] != null && f['designationRole'].toString().trim().isNotEmpty) {
+            mapData['fillerDesignation'] = f['designationRole'].toString().trim();
+            mapData['designation'] = f['designationRole'].toString().trim();
+          } else if (f['designation'] != null && f['designation'].toString().trim().isNotEmpty) {
+            mapData['fillerDesignation'] = f['designation'].toString().trim();
+            mapData['designation'] = f['designation'].toString().trim();
+          }
+          if (f['phone'] != null && f['phone'].toString().trim().isNotEmpty) {
+            mapData['fillerPhone'] = f['phone'].toString().trim();
+          }
+          if (f['email'] != null && f['email'].toString().trim().isNotEmpty) {
+            mapData['fillerEmail'] = f['email'].toString().trim();
+          }
+          final fillerPan = f['pan'] ?? f['panNumber'] ?? f['fillerPan'];
+          if (fillerPan != null && fillerPan.toString().trim().isNotEmpty) {
+            mapData['fillerPan'] = fillerPan.toString().trim();
+            mapData['fillerPanNumber'] = fillerPan.toString().trim();
+            mapData['personPan'] = fillerPan.toString().trim();
+          }
+          final fillerAadhar = f['aadharId'] ?? f['aadhar'] ?? f['aadharNumber'] ?? f['fillerAadhar'];
+          if (fillerAadhar != null && fillerAadhar.toString().trim().isNotEmpty) {
+            mapData['fillerAadhar'] = fillerAadhar.toString().trim();
+            mapData['fillerAadharId'] = fillerAadhar.toString().trim();
+            mapData['personAadhar'] = fillerAadhar.toString().trim();
+          }
+          final authLetter = f['authorityLetter'] ??
+              f['authorityLetterDoc'] ??
+              f['authorityLetterImage'] ??
+              f['boardResolution'] ??
+              f['authorityDocument'] ??
+              mapData['authorityLetter'];
+          if (authLetter != null && authLetter.toString().trim().isNotEmpty) {
+            final authVal = authLetter.toString().trim();
+            f['authorityLetter'] = authVal;
+            f['authorityLetterDoc'] = authVal;
+            f['authorityLetterImage'] = authVal;
+            f['boardResolution'] = authVal;
+            mapData['authorityLetter'] = authVal;
+            mapData['authorityLetterDoc'] = authVal;
+            mapData['authorityLetterImage'] = authVal;
+            mapData['authorityLetterUrl'] = authVal;
+            mapData['boardResolution'] = authVal;
+            mapData['authorityDocument'] = authVal;
+            mapData['letterOfAuthority'] = authVal;
+          }
+        }
+      }
+
+      // Also build documents array if backend expects it
+      List<Map<String, dynamic>> docList = [];
+      if (mapData['documents'] is List) {
+        docList = List<Map<String, dynamic>>.from((mapData['documents'] as List).whereType<Map>());
+      }
+      if (cleanMoaVal != null) {
+        if (cleanMoaVal is List) {
+          for (var u in cleanMoaVal) {
+            if (u != null && u.toString().isNotEmpty) {
+              docList.add({'type': 'moa', 'name': 'MOA & AOA', 'url': u.toString()});
+              docList.add({'type': 'moaAoaDocs', 'name': 'MOA & AOA', 'url': u.toString()});
+            }
+          }
+        } else if (cleanMoaVal is String && cleanMoaVal.isNotEmpty) {
+          docList.add({'type': 'moa', 'name': 'MOA & AOA', 'url': cleanMoaVal});
+          docList.add({'type': 'moaAoaDocs', 'name': 'MOA & AOA', 'url': cleanMoaVal});
+        }
+      }
+      if (mapData['authorityLetter'] != null && mapData['authorityLetter'].toString().isNotEmpty) {
+        docList.add({'type': 'authorityLetter', 'name': 'Authority Letter', 'url': mapData['authorityLetter'].toString()});
+      }
+      if (mapData['panDocument'] != null && mapData['panDocument'].toString().isNotEmpty) {
+        docList.add({'type': 'pan', 'name': 'PAN Document', 'url': mapData['panDocument'].toString()});
+      }
+      if (mapData['tanDocument'] != null && mapData['tanDocument'].toString().isNotEmpty) {
+        docList.add({'type': 'tan', 'name': 'TAN Document', 'url': mapData['tanDocument'].toString()});
+      }
+      if (mapData['addressCertificate'] != null && mapData['addressCertificate'].toString().isNotEmpty) {
+        docList.add({'type': 'addressCertificate', 'name': 'Address Certificate', 'url': mapData['addressCertificate'].toString()});
+      }
+      if (docList.isNotEmpty) {
+        mapData['documents'] = docList;
+        mapData['docs'] = docList;
+      }
+
       // Ensure profilePhoto & logo are set
       if (processedData['profilePhoto'] != null && processedData['profilePhoto'].toString().isNotEmpty) {
         mapData['profilePhoto'] = processedData['profilePhoto'];
         mapData['logo'] = processedData['profilePhoto'];
       }
 
-      final response = await Repositories().postApi(
-        context: context,
-        url: ApiUrls.registerUrl,
-        mapData: mapData,
-        showResponse: true,
-      );
+      bool isResubmission = processedData['isResubmission'] == true || ngoData['isResubmission'] == true;
+      if (isResubmission) {
+        mapData['isResubmission'] = true;
+        mapData['verificationStatus'] = 'Pending';
+      }
+
+      dynamic response;
+      if (isResubmission) {
+        // For an existing rejected NGO resubmitting their registration, try PUT /api/ngo/profile first
+        // as the user is already authenticated.
+        response = await Repositories().putApi(
+          context: context,
+          url: ApiUrls.ngoProfileUrl,
+          mapData: mapData,
+        );
+
+        bool putSuccess = false;
+        if (response != null) {
+          try {
+            var decoded = jsonDecode(response);
+            if (decoded['status'] == true) {
+              putSuccess = true;
+            }
+          } catch (_) {}
+        }
+
+        if (!putSuccess) {
+          // If PUT fails or endpoint expects registerUrl, fallback to POST /api/auth/register
+          response = await Repositories().postApi(
+            context: context,
+            url: ApiUrls.registerUrl,
+            mapData: mapData,
+            showResponse: true,
+          );
+        }
+      } else {
+        response = await Repositories().postApi(
+          context: context,
+          url: ApiUrls.registerUrl,
+          mapData: mapData,
+          showResponse: true,
+        );
+      }
 
       if (response != null) {
         var jsonResponse = jsonDecode(response);
         if (jsonResponse['status'] == true) {
-          showSnackBar(jsonResponse['message'] ?? (role == "corporate" ? "Corporate registered successfully" : "NGO registered successfully"), true);
+          final String successMsg = isResubmission
+              ? (jsonResponse['message'] ?? "Registration resubmitted successfully for verification")
+              : (jsonResponse['message'] ?? (role == "corporate" ? "Corporate registered successfully" : "NGO registered successfully"));
+          showSnackBar(successMsg, true);
           final prefs = await SharedPreferences.getInstance();
           await prefs.setBool('isFirstTime', false);
           await ManageTokens.clearOnboardingStartTime();
@@ -867,20 +1159,22 @@ class AuthController extends GetxController {
 
           final dynamic verificationStatus = jsonResponse['verificationStatus'] ??
               jsonResponse['data']?['verificationStatus'] ??
-              (jsonResponse['verified'] == true || jsonResponse['isVerified'] == true ? 'Verified' : 'Pending');
+              (isResubmission ? 'Pending' : ((jsonResponse['verified'] == true || jsonResponse['isVerified'] == true) ? 'Verified' : 'Pending'));
           final bool isComplete = jsonResponse['isProfileComplete'] is bool
               ? jsonResponse['isProfileComplete']
               : (jsonResponse['isProfileComplete']?.toString() == 'true' || true);
-          final String? rejectionReason = jsonResponse['rejectionReason']?.toString() ??
-              jsonResponse['rejection_reason']?.toString() ??
-              (jsonResponse['data'] is Map ? jsonResponse['data']['rejectionReason']?.toString() : null);
+          final String? rejectionReason = isResubmission
+              ? null
+              : (jsonResponse['rejectionReason']?.toString() ??
+                  jsonResponse['rejection_reason']?.toString() ??
+                  (jsonResponse['data'] is Map ? jsonResponse['data']['rejectionReason']?.toString() : null));
 
           await AuthNavigationHelper.navigateBasedOnStatus(
             verificationStatus: verificationStatus,
             isProfileComplete: isComplete,
             role: role,
             rejectionReason: rejectionReason,
-            customMessage: jsonResponse['message'],
+            customMessage: successMsg,
           );
         } else {
           showSnackBar(jsonResponse['message'] ?? "Something went wrong", false);

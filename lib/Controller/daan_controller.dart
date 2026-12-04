@@ -118,6 +118,8 @@ class DaanController extends GetxController {
     required String donorName,
     required String donorPhone,
     required String donorEmail,
+    String paymentMethod = "Wallet",
+    String? transactionId,
   }) async {
     try {
       isSubmitting.value = true;
@@ -141,7 +143,8 @@ class DaanController extends GetxController {
         "eventType": selectedEvent.value,
         "eventName": addDetailsChecked.value ? eventName.value : "",
         "eventDate": addDetailsChecked.value ? formattedDate : "",
-        "paymentMethod": "Wallet",
+        "paymentMethod": paymentMethod,
+        if (transactionId != null && transactionId.isNotEmpty) "transactionId": transactionId,
         "items": cartPayload,
       };
 

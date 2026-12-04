@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:dotted_border/dotted_border.dart';
+import 'package:country_picker/country_picker.dart';
 import '../../Utilities/app_theme.dart';
 import '../../Utilities/app_string.dart';
 import '../../Utilities/app_fonts.dart';
@@ -64,35 +66,42 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
   final TextEditingController fillerNameController = TextEditingController();
   final TextEditingController fillerDesignationController = TextEditingController();
   final TextEditingController fillerPhoneController = TextEditingController();
+  Country _fillerCountry = Country.parse('IN');
   final TextEditingController fillerEmailController = TextEditingController();
   final TextEditingController fillerPanController = TextEditingController();
   final TextEditingController fillerAadharController = TextEditingController();
   File? _authorityLetterImage;
+  String? _existingAuthorityLetterUrl;
 
   // Item 11: 12A Certification
   bool has12A = false;
   final TextEditingController cert12aController = TextEditingController();
   File? cert12aImage;
+  String? _existingCert12aUrl;
 
   // Item 12: 80G Certification
   bool has80G = false;
   final TextEditingController cert80gController = TextEditingController();
   File? cert80gImage;
+  String? _existingCert80gUrl;
 
   // Item 13: DARPAN Registration
   bool hasDarpan = false;
   final TextEditingController darpanController = TextEditingController();
   File? _darpanImage;
+  String? _existingDarpanUrl;
 
   // Item 14: CSR-1 Certification
   bool hasCsr1 = false;
   final TextEditingController csr1Controller = TextEditingController();
   File? _csr1Image;
+  String? _existingCsr1Url;
 
   // Item 15: FCRA Certification
   bool hasFcra = false;
   final TextEditingController fcraController = TextEditingController();
   File? _fcraImage;
+  String? _existingFcraUrl;
 
   // Item 16: Website URL
   final TextEditingController websiteUrlController = TextEditingController();
@@ -137,6 +146,7 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
   late Map<String, dynamic> firstScreenData;
   late String role;
   bool isCorporate = false;
+  bool isResubmission = false;
 
   final ImagePicker _picker = ImagePicker();
 
@@ -151,6 +161,7 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
   void initState() {
     super.initState();
     firstScreenData = Get.arguments ?? {};
+    isResubmission = (firstScreenData['isResubmission'] == true || firstScreenData['isEdit'] == true);
     role = (firstScreenData['role'] ?? 'ngo').toString().toLowerCase();
     isCorporate = (role == 'corporate');
 
@@ -160,6 +171,206 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadVerifiedMobile();
       _checkGoogleSignIn();
+      if (isResubmission) {
+        _prefillFromProfile();
+      }
+    });
+  }
+
+  Future<void> _prefillFromProfile() async {
+    final ProfileController profileController = Get.isRegistered<ProfileController>()
+        ? Get.find<ProfileController>()
+        : Get.put(ProfileController());
+
+    if (isResubmission || profileController.profileData.value == null) {
+      await profileController.fetchProfile(context, forceRefresh: true);
+    }
+
+    final p = profileController.profileData.value;
+    if (p == null || !mounted) return;
+
+    setState(() {
+      // Officials
+      if (p.directorsKeyManagement != null && p.directorsKeyManagement is List) {
+        final list = p.directorsKeyManagement as List;
+        if (list.isNotEmpty) {
+          officials.clear();
+          for (var item in list) {
+            if (item is Map) {
+              final off = OfficialDetail();
+              off.nameController.text = item['name']?.toString() ?? '';
+              off.designationController.text = item['designation']?.toString() ?? '';
+              off.emailController.text = item['email']?.toString() ?? '';
+              off.panController.text = item['pan']?.toString() ?? '';
+              off.aadharController.text = item['aadharId']?.toString() ?? '';
+              off.linkedInController.text = item['linkedInUrl']?.toString() ?? item['linkedIn']?.toString() ?? '';
+              officials.add(off);
+            }
+          }
+        }
+      }
+
+      // Person filling form (prefill from profile data or forwarded firstScreenData)
+      dynamic filler = p.formFillerDetails ??
+          firstScreenData['formFiller'] ??
+          firstScreenData['formFillerDetails'];
+      if (filler is String && filler.trim().startsWith('{')) {
+        try {
+          filler = jsonDecode(filler);
+        } catch (_) {}
+      }
+
+      Map<String, dynamic>? f = filler is Map ? Map<String, dynamic>.from(filler) : null;
+
+      final fName = f?['name']?.toString() ??
+          firstScreenData['authorizedPerson']?.toString() ??
+          p.authorizedPerson ??
+          p.name ??
+          '';
+      if (fName.isNotEmpty) fillerNameController.text = fName;
+
+      final fDesignation = f?['designationRole']?.toString() ??
+          f?['designation']?.toString() ??
+          firstScreenData['designation']?.toString() ??
+          p.designation ??
+          '';
+      if (fDesignation.isNotEmpty) fillerDesignationController.text = fDesignation;
+
+      final fPhone = f?['phone']?.toString() ??
+          firstScreenData['fillerPhone']?.toString() ??
+          firstScreenData['phone']?.toString() ??
+          p.phone ??
+          '';
+      if (fPhone.isNotEmpty) {
+        fillerPhoneController.text = _extractTenDigitPhone(fPhone);
+      }
+
+      final fEmail = f?['email']?.toString() ??
+          firstScreenData['fillerEmail']?.toString() ??
+          firstScreenData['email']?.toString() ??
+          p.email ??
+          '';
+      if (fEmail.isNotEmpty) fillerEmailController.text = fEmail;
+
+      final fPan = f?['pan']?.toString() ??
+          f?['panNumber']?.toString() ??
+          f?['panNo']?.toString() ??
+          f?['fillerPan']?.toString() ??
+          firstScreenData['fillerPan']?.toString() ??
+          firstScreenData['pan']?.toString() ??
+          p.fillerPan ??
+          p.toJson()['fillerPan']?.toString() ??
+          '';
+      if (fPan.isNotEmpty) fillerPanController.text = fPan;
+
+      final fAadhar = f?['aadharId']?.toString() ??
+          f?['aadhar']?.toString() ??
+          f?['aadharNumber']?.toString() ??
+          f?['aadharNo']?.toString() ??
+          f?['fillerAadhar']?.toString() ??
+          firstScreenData['fillerAadhar']?.toString() ??
+          firstScreenData['aadharId']?.toString() ??
+          firstScreenData['aadhar']?.toString() ??
+          p.fillerAadhar ??
+          p.toJson()['fillerAadhar']?.toString() ??
+          '';
+      if (fAadhar.isNotEmpty) fillerAadharController.text = fAadhar;
+
+      if (firstScreenData['authorityLetter'] is File) {
+        _authorityLetterImage = firstScreenData['authorityLetter'] as File;
+      } else if (f?['authorityLetter'] is File) {
+        _authorityLetterImage = f!['authorityLetter'] as File;
+      }
+
+      if (_authorityLetterImage == null) {
+        final authLetterUrl = f?['authorityLetter']?.toString() ??
+            f?['authorityLetterDoc']?.toString() ??
+            f?['authorityLetterImage']?.toString() ??
+            f?['boardResolution']?.toString() ??
+            f?['authorityDocument']?.toString() ??
+            f?['letterOfAuthority']?.toString() ??
+            firstScreenData['authorityLetter']?.toString() ??
+            firstScreenData['authorityLetterDoc']?.toString() ??
+            firstScreenData['authorityLetterImage']?.toString() ??
+            firstScreenData['boardResolution']?.toString() ??
+            firstScreenData['authorityDocument']?.toString() ??
+            p.authorityLetter ??
+            p.toJson()['authorityLetter']?.toString() ??
+            p.toJson()['authorityLetterDoc']?.toString() ??
+            p.toJson()['boardResolution']?.toString() ??
+            '';
+        if (authLetterUrl.isNotEmpty && !authLetterUrl.startsWith('File: ')) {
+          _existingAuthorityLetterUrl = authLetterUrl;
+        }
+      }
+
+      // 12A Certification
+      if (p.registration12A != null && p.registration12A!.isNotEmpty) {
+        has12A = true;
+        cert12aController.text = p.registration12A!;
+      }
+      if (p.certificate12A != null && p.certificate12A!.isNotEmpty) {
+        _existingCert12aUrl = p.certificate12A;
+      }
+
+      // 80G Certification
+      if (p.registration80G != null && p.registration80G!.isNotEmpty) {
+        has80G = true;
+        cert80gController.text = p.registration80G!;
+      }
+      if (p.certificate80G != null && p.certificate80G!.isNotEmpty) {
+        _existingCert80gUrl = p.certificate80G;
+      }
+
+      // DARPAN
+      if (p.hasDarpan == true || (p.darpanNumber != null && p.darpanNumber!.isNotEmpty)) {
+        hasDarpan = true;
+        darpanController.text = p.darpanNumber ?? '';
+      }
+      if (p.darpanCertificate != null && p.darpanCertificate!.isNotEmpty) {
+        _existingDarpanUrl = p.darpanCertificate;
+      }
+
+      // CSR-1
+      if (p.hasCSR1 == true || (p.csr1Number != null && p.csr1Number!.isNotEmpty)) {
+        hasCsr1 = true;
+        csr1Controller.text = p.csr1Number ?? '';
+      }
+      if (p.csr1Certificate != null && p.csr1Certificate!.isNotEmpty) {
+        _existingCsr1Url = p.csr1Certificate;
+      }
+
+      // FCRA
+      if (p.hasFCRA == true || (p.fcraNumber != null && p.fcraNumber!.isNotEmpty)) {
+        hasFcra = true;
+        fcraController.text = p.fcraNumber ?? '';
+      }
+      if (p.fcraCertificate != null && p.fcraCertificate!.isNotEmpty) {
+        _existingFcraUrl = p.fcraCertificate;
+      }
+
+      // Website URL
+      if (p.websiteUrl != null && p.websiteUrl!.isNotEmpty) {
+        websiteUrlController.text = p.websiteUrl!;
+      }
+
+      // Corporate specific prefill
+      if (isCorporate) {
+        if (p.csrAmountSpentPreviousYear != null && p.csrAmountSpentPreviousYear!.isNotEmpty) {
+          selectedCsrAmountSpent = p.csrAmountSpentPreviousYear!;
+        }
+        if (p.csrFocusAreas != null) {
+          if (p.csrFocusAreas is List) {
+            selectedCsrFocusAreas.clear();
+            for (var a in p.csrFocusAreas) {
+              if (a != null) selectedCsrFocusAreas.add(a.toString());
+            }
+          }
+        }
+        if (p.fundingPreferences != null && p.fundingPreferences.toString().isNotEmpty) {
+          selectedFundingPreference = p.fundingPreferences.toString();
+        }
+      }
     });
   }
 
@@ -640,23 +851,73 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
                       // c) Phone Number
                       Text("c) Phone Number", style: AppFonts.smallText.copyWith(color: AppTheme.textGrey500)),
                       const SizedBox(height: 4),
-                      CommonTextField(
-                        controller: fillerPhoneController,
-                        readOnly: !isGoogleSignIn,
-                        hintText: "Enter Phone Number",
-                        keyboardType: TextInputType.phone,
-                        inputFormatters: [
-                          LengthLimitingTextInputFormatter(10),
-                          FilteringTextInputFormatter.digitsOnly,
+                      Row(
+                        children: [
+                          GestureDetector(
+                            onTap: isGoogleSignIn
+                                ? () {
+                                    showCountryPicker(
+                                      context: context,
+                                      showPhoneCode: true,
+                                      onSelect: (Country country) {
+                                        setState(() {
+                                          _fillerCountry = country;
+                                        });
+                                      },
+                                    );
+                                  }
+                                : null,
+                            child: Container(
+                              height: 48,
+                              padding: const EdgeInsets.symmetric(horizontal: 10),
+                              decoration: BoxDecoration(
+                                color: isGoogleSignIn ? Colors.white : const Color(0xFFF1F5F9),
+                                border: Border.all(color: AppTheme.fieldBorderColor),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(_fillerCountry.flagEmoji, style: const TextStyle(fontSize: 18)),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    "+${_fillerCountry.phoneCode}",
+                                    style: AppFonts.semiBoldText.copyWith(
+                                      fontSize: 13,
+                                      color: isGoogleSignIn ? AppTheme.blackColor : AppTheme.textGrey400,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  if (isGoogleSignIn)
+                                    Icon(Icons.arrow_drop_down, color: AppTheme.textGrey400)
+                                  else
+                                    Icon(Icons.lock_outline, size: 13, color: AppTheme.textGrey400),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: CommonTextField(
+                              controller: fillerPhoneController,
+                              readOnly: !isGoogleSignIn,
+                              hintText: "Enter Phone Number",
+                              keyboardType: TextInputType.phone,
+                              inputFormatters: [
+                                LengthLimitingTextInputFormatter(10),
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              useBorder: true,
+                              borderColor: AppTheme.fieldBorderColor,
+                              borderRadius: 8,
+                              validator: (val) {
+                                if (val == null || val.trim().isEmpty) return 'Please enter phone number';
+                                if (val.trim().length != 10) return 'Phone number must be 10 digits';
+                                return null;
+                              },
+                            ),
+                          ),
                         ],
-                        useBorder: true,
-                        borderColor: AppTheme.fieldBorderColor,
-                        borderRadius: 8,
-                        validator: (val) {
-                          if (val == null || val.trim().isEmpty) return 'Please enter phone number';
-                          if (val.trim().length != 10) return 'Phone number must be 10 digits';
-                          return null;
-                        },
                       ),
                       const SizedBox(height: 12),
 
@@ -727,10 +988,14 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
                       _buildFileUploadBox(
                         label: 'Upload Board Resolution / Authority Letter',
                         file: _authorityLetterImage,
+                        existingUrl: _existingAuthorityLetterUrl,
                         onTap: () => _pickDocumentOrImage(
                           onFilePicked: (f) => setState(() => _authorityLetterImage = f),
                         ),
-                        onRemove: () => setState(() => _authorityLetterImage = null),
+                        onRemove: () => setState(() {
+                          _authorityLetterImage = null;
+                          _existingAuthorityLetterUrl = null;
+                        }),
                       ),
                     ],
                   ),
@@ -755,14 +1020,29 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
                 ),
                 if (has12A) ...[
                   const SizedBox(height: 8),
+                  CommonTextField(
+                    controller: cert12aController,
+                    hintText: "Enter 12A Registration Number",
+                    useBorder: true,
+                    borderColor: AppTheme.fieldBorderColor,
+                    borderRadius: 8,
+                    validator: has12A
+                        ? (val) => val == null || val.trim().isEmpty ? 'Please enter 12A registration number' : null
+                        : null,
+                  ),
+                  const SizedBox(height: 8),
                   Text("Upload 12A Certificate", style: AppFonts.smallText.copyWith(color: AppTheme.textGrey500)),
                   _buildFileUploadBox(
                     label: 'Upload 12A Certificate',
                     file: cert12aImage,
+                    existingUrl: _existingCert12aUrl,
                     onTap: () => _pickDocumentOrImage(
                       onFilePicked: (f) => setState(() => cert12aImage = f),
                     ),
-                    onRemove: () => setState(() => cert12aImage = null),
+                    onRemove: () => setState(() {
+                      cert12aImage = null;
+                      _existingCert12aUrl = null;
+                    }),
                   ),
                 ],
                 const SizedBox(height: 20),
@@ -781,14 +1061,29 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
                 ),
                 if (has80G) ...[
                   const SizedBox(height: 8),
+                  CommonTextField(
+                    controller: cert80gController,
+                    hintText: "Enter 80G Registration Number",
+                    useBorder: true,
+                    borderColor: AppTheme.fieldBorderColor,
+                    borderRadius: 8,
+                    validator: has80G
+                        ? (val) => val == null || val.trim().isEmpty ? 'Please enter 80G registration number' : null
+                        : null,
+                  ),
+                  const SizedBox(height: 8),
                   Text("Upload 80G Certificate", style: AppFonts.smallText.copyWith(color: AppTheme.textGrey500)),
                   _buildFileUploadBox(
                     label: 'Upload 80G Certificate',
                     file: cert80gImage,
+                    existingUrl: _existingCert80gUrl,
                     onTap: () => _pickDocumentOrImage(
                       onFilePicked: (f) => setState(() => cert80gImage = f),
                     ),
-                    onRemove: () => setState(() => cert80gImage = null),
+                    onRemove: () => setState(() {
+                      cert80gImage = null;
+                      _existingCert80gUrl = null;
+                    }),
                   ),
                 ],
                 const SizedBox(height: 20),
@@ -822,10 +1117,14 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
                   _buildFileUploadBox(
                     label: 'Upload DARPAN Certificate',
                     file: _darpanImage,
+                    existingUrl: _existingDarpanUrl,
                     onTap: () => _pickDocumentOrImage(
                       onFilePicked: (f) => setState(() => _darpanImage = f),
                     ),
-                    onRemove: () => setState(() => _darpanImage = null),
+                    onRemove: () => setState(() {
+                      _darpanImage = null;
+                      _existingDarpanUrl = null;
+                    }),
                   ),
                 ],
                 const SizedBox(height: 20),
@@ -859,10 +1158,14 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
                   _buildFileUploadBox(
                     label: 'Upload CSR-1 Certificate',
                     file: _csr1Image,
+                    existingUrl: _existingCsr1Url,
                     onTap: () => _pickDocumentOrImage(
                       onFilePicked: (f) => setState(() => _csr1Image = f),
                     ),
-                    onRemove: () => setState(() => _csr1Image = null),
+                    onRemove: () => setState(() {
+                      _csr1Image = null;
+                      _existingCsr1Url = null;
+                    }),
                   ),
                 ],
                 const SizedBox(height: 20),
@@ -896,10 +1199,14 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
                   _buildFileUploadBox(
                     label: 'Upload FCRA Certificate',
                     file: _fcraImage,
+                    existingUrl: _existingFcraUrl,
                     onTap: () => _pickDocumentOrImage(
                       onFilePicked: (f) => setState(() => _fcraImage = f),
                     ),
-                    onRemove: () => setState(() => _fcraImage = null),
+                    onRemove: () => setState(() {
+                      _fcraImage = null;
+                      _existingFcraUrl = null;
+                    }),
                   ),
                 ],
                 const SizedBox(height: 20),
@@ -966,25 +1273,37 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
                           return;
                         }
 
-                        if (_authorityLetterImage == null) {
+                        if (_authorityLetterImage == null && (_existingAuthorityLetterUrl == null || _existingAuthorityLetterUrl!.isEmpty)) {
                           showSnackBar("Please upload Authority Letter / Board Resolution", false);
                           return;
                         }
 
-                        if (has12A && cert12aImage == null) {
-                          showSnackBar("Please upload 12A Certificate", false);
-                          return;
+                        if (has12A) {
+                          if (cert12aController.text.trim().isEmpty) {
+                            showSnackBar("Please enter 12A Registration Number", false);
+                            return;
+                          }
+                          if (cert12aImage == null && (_existingCert12aUrl == null || _existingCert12aUrl!.isEmpty)) {
+                            showSnackBar("Please upload 12A Certificate", false);
+                            return;
+                          }
                         }
-                        if (has80G && cert80gImage == null) {
-                          showSnackBar("Please upload 80G Certificate", false);
-                          return;
+                        if (has80G) {
+                          if (cert80gController.text.trim().isEmpty) {
+                            showSnackBar("Please enter 80G Registration Number", false);
+                            return;
+                          }
+                          if (cert80gImage == null && (_existingCert80gUrl == null || _existingCert80gUrl!.isEmpty)) {
+                            showSnackBar("Please upload 80G Certificate", false);
+                            return;
+                          }
                         }
                         if (hasDarpan) {
                           if (darpanController.text.trim().isEmpty) {
                             showSnackBar("Please enter DARPAN registration number", false);
                             return;
                           }
-                          if (_darpanImage == null) {
+                          if (_darpanImage == null && (_existingDarpanUrl == null || _existingDarpanUrl!.isEmpty)) {
                             showSnackBar("Please upload DARPAN Certificate", false);
                             return;
                           }
@@ -994,7 +1313,7 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
                             showSnackBar("Please enter CSR-1 registration number", false);
                             return;
                           }
-                          if (_csr1Image == null) {
+                          if (_csr1Image == null && (_existingCsr1Url == null || _existingCsr1Url!.isEmpty)) {
                             showSnackBar("Please upload CSR-1 Certificate", false);
                             return;
                           }
@@ -1004,17 +1323,19 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
                             showSnackBar("Please enter FCRA registration number", false);
                             return;
                           }
-                          if (_fcraImage == null) {
+                          if (_fcraImage == null && (_existingFcraUrl == null || _existingFcraUrl!.isEmpty)) {
                             showSnackBar("Please upload FCRA Certificate", false);
                             return;
                           }
                         }
 
                         final emailToVerify = fillerEmailController.text.trim();
-                        final AuthController authCtrl = Get.put(AuthController());
-                        bool isAvailable = await authCtrl.checkEmailAvailability(context, emailToVerify);
-                        if (!isAvailable) {
-                          return;
+                        if (!isResubmission && emailToVerify.isNotEmpty) {
+                          final AuthController authCtrl = Get.put(AuthController());
+                          bool isAvailable = await authCtrl.checkEmailAvailability(context, emailToVerify);
+                          if (!isAvailable) {
+                            return;
+                          }
                         }
 
                         final List<Map<String, dynamic>> officialsList = officials.map((o) => o.toJson()).toList();
@@ -1023,6 +1344,8 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
                           MyRouters.ngoBankDetailsScreen,
                           arguments: {
                             ...firstScreenData,
+                            'isResubmission': isResubmission,
+                            'isEdit': isResubmission,
                             'directorsKeyManagement': officialsList,
                             'formFiller': {
                               'name': fillerNameController.text.trim(),
@@ -1030,28 +1353,44 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
                               'phone': fillerPhoneController.text.trim(),
                               'email': fillerEmailController.text.trim(),
                               'pan': fillerPanController.text.trim(),
+                              'panNumber': fillerPanController.text.trim(),
                               'aadharId': fillerAadharController.text.trim(),
-                              'authorityLetter': _authorityLetterImage,
+                              'authorityLetter': _authorityLetterImage ?? _existingAuthorityLetterUrl,
                             },
+                            'formFillerDetails': {
+                              'name': fillerNameController.text.trim(),
+                              'designationRole': fillerDesignationController.text.trim(),
+                              'phone': fillerPhoneController.text.trim(),
+                              'email': fillerEmailController.text.trim(),
+                              'pan': fillerPanController.text.trim(),
+                              'panNumber': fillerPanController.text.trim(),
+                              'aadharId': fillerAadharController.text.trim(),
+                              'authorityLetter': _authorityLetterImage ?? _existingAuthorityLetterUrl,
+                            },
+                            'authorityLetter': _authorityLetterImage ?? _existingAuthorityLetterUrl,
                             'authorizedPerson': fillerNameController.text.trim(),
                             'phone': fillerPhoneController.text.trim(),
                             'email': fillerEmailController.text.trim(),
                             'designation': fillerDesignationController.text.trim(),
+                            'fillerPhone': fillerPhoneController.text.trim(),
+                            'fillerEmail': fillerEmailController.text.trim(),
+                            'fillerPan': fillerPanController.text.trim(),
+                            'fillerAadhar': fillerAadharController.text.trim(),
                             'has12A': has12A ? 'Yes' : 'No',
-                            'registration12A': cert12aController.text.trim(),
-                            'certificate12A': cert12aImage,
+                            'registration12A': has12A ? cert12aController.text.trim() : '',
+                            'certificate12A': has12A ? (cert12aImage ?? _existingCert12aUrl) : null,
                             'has80G': has80G ? 'Yes' : 'No',
-                            'registration80G': cert80gController.text.trim(),
-                            'certificate80G': cert80gImage,
+                            'registration80G': has80G ? cert80gController.text.trim() : '',
+                            'certificate80G': has80G ? (cert80gImage ?? _existingCert80gUrl) : null,
                             'hasDarpan': hasDarpan ? 'Yes' : 'No',
                             'darpanNumber': darpanController.text.trim(),
-                            'darpanCertificate': _darpanImage,
+                            'darpanCertificate': _darpanImage ?? _existingDarpanUrl,
                             'hasCsr1': hasCsr1 ? 'Yes' : 'No',
                             'csr1Number': csr1Controller.text.trim(),
-                            'csr1Certificate': _csr1Image,
+                            'csr1Certificate': _csr1Image ?? _existingCsr1Url,
                             'hasFcra': hasFcra ? 'Yes' : 'No',
                             'fcraNumber': fcraController.text.trim(),
-                            'fcraCertificate': _fcraImage,
+                            'fcraCertificate': _fcraImage ?? _existingFcraUrl,
                             'websiteUrl': websiteUrlController.text.trim(),
                           },
                         );
@@ -1157,10 +1496,15 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
     required String label,
     required VoidCallback onTap,
     File? file,
+    String? existingUrl,
     VoidCallback? onRemove,
   }) {
-    bool hasFile = file != null;
-    String fileName = hasFile ? file.path.split('/').last : '';
+    bool hasLocal = file != null;
+    bool hasExisting = existingUrl != null && existingUrl.isNotEmpty;
+    bool hasFile = hasLocal || hasExisting;
+    String fileName = hasLocal
+        ? file.path.split('/').last
+        : (hasExisting ? existingUrl.split('/').last.split('?').first : '');
     return Container(
       margin: const EdgeInsets.only(top: 8),
       child: GestureDetector(
@@ -1203,7 +1547,9 @@ class _NgoDocumentsVerificationScreenState extends State<NgoDocumentsVerificatio
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        hasFile ? "File selected • Tap to change" : "(PDF, JPG, PNG)",
+                        hasFile
+                            ? (hasLocal ? "File selected • Tap to change" : "Saved document • Tap to replace")
+                            : "(PDF, JPG, PNG)",
                         style: AppFonts.regularText.copyWith(fontSize: 11, color: Colors.grey.shade600),
                       ),
                     ],

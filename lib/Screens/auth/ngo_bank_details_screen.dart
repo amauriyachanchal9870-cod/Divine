@@ -13,6 +13,7 @@ import '../../Utilities/custom_textfield.dart';
 import '../../Utilities/custom_appbar.dart';
 import '../../Utilities/helper.dart';
 import '../../Controller/auth_controller.dart';
+import '../../Controller/profile_controller.dart';
 
 class AwardDetail {
   TextEditingController nameController = TextEditingController();
@@ -20,6 +21,7 @@ class AwardDetail {
   TextEditingController yearController = TextEditingController();
   TextEditingController descriptionController = TextEditingController();
   File? documentFile;
+  String? existingDocumentUrl;
 
   Map<String, dynamic> toJson() {
     return {
@@ -27,7 +29,7 @@ class AwardDetail {
       'awardedBy': awardedByController.text.trim(),
       'year': yearController.text.trim(),
       'description': descriptionController.text.trim(),
-      'supportingDocument': documentFile,
+      'supportingDocument': documentFile ?? existingDocumentUrl,
     };
   }
 
@@ -56,6 +58,8 @@ class _NgoBankDetailsScreenState extends State<NgoBankDetailsScreen> {
   final TextEditingController accountNumberController = TextEditingController();
   final TextEditingController ifscCodeController = TextEditingController();
   File? _cancelledCheque;
+  String? _existingCancelledChequeUrl;
+  bool isResubmission = false;
 
   // Item 18: Last Financial Year's Budget (NGO)
   String selectedBudget = '0 - 25 Lakhs';
@@ -163,6 +167,11 @@ class _NgoBankDetailsScreenState extends State<NgoBankDetailsScreen> {
     combinedData = Get.arguments ?? {};
     role = (combinedData['role'] ?? 'ngo').toString().toLowerCase();
     isCorporate = (role == 'corporate');
+    isResubmission = combinedData['isResubmission'] == true;
+
+    if (isResubmission) {
+      _prefillFromProfile();
+    }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final AuthController authController = Get.put(AuthController());
@@ -170,6 +179,131 @@ class _NgoBankDetailsScreenState extends State<NgoBankDetailsScreen> {
         authController.fetchMasterSettings();
       }
     });
+  }
+
+  void _prefillFromProfile() {
+    try {
+      final ProfileController profileCtrl = Get.isRegistered<ProfileController>()
+          ? Get.find<ProfileController>()
+          : Get.put(ProfileController());
+      final profile = profileCtrl.profileData.value;
+      if (profile == null) return;
+
+      if (profile.bankAccountHolder != null && profile.bankAccountHolder!.isNotEmpty) {
+        accountNameController.text = profile.bankAccountHolder!;
+      }
+      if (profile.bankName != null && profile.bankName!.isNotEmpty) {
+        bankNameController.text = profile.bankName!;
+      }
+      if (profile.bankBranch != null && profile.bankBranch!.isNotEmpty) {
+        branchAddressController.text = profile.bankBranch!;
+      }
+      if (profile.bankAccountNumber != null && profile.bankAccountNumber!.isNotEmpty) {
+        accountNumberController.text = profile.bankAccountNumber!;
+      }
+      if (profile.bankIFSC != null && profile.bankIFSC!.isNotEmpty) {
+        ifscCodeController.text = profile.bankIFSC!;
+      }
+      if (profile.cancelledChequeDoc != null && profile.cancelledChequeDoc!.isNotEmpty) {
+        _existingCancelledChequeUrl = profile.cancelledChequeDoc;
+      }
+
+      // NGO Flow
+      if (profile.lastFinancialYearBudget != null && profile.lastFinancialYearBudget!.isNotEmpty) {
+        selectedBudget = profile.lastFinancialYearBudget!;
+      }
+      if (profile.donorDatabaseStrength != null && profile.donorDatabaseStrength!.isNotEmpty) {
+        selectedDonorStrength = profile.donorDatabaseStrength!;
+      }
+      if (profile.employeeStrength != null && profile.employeeStrength!.isNotEmpty) {
+        selectedEmployeeStrength = profile.employeeStrength!;
+        selectedCorporateEmployeeStrength = profile.employeeStrength!;
+      }
+      if (profile.hasCrowdfundedBefore != null) {
+        hasCrowdfunded = profile.hasCrowdfundedBefore == true ||
+            profile.hasCrowdfundedBefore.toString().toLowerCase() == 'yes';
+      }
+      if (profile.crowdfundingPlatformsUsed != null && profile.crowdfundingPlatformsUsed!.isNotEmpty) {
+        crowdfundingPlatformsController.text = profile.crowdfundingPlatformsUsed!;
+      }
+      if (profile.campaignPlanningTimeframe != null && profile.campaignPlanningTimeframe!.isNotEmpty) {
+        selectedTimeframe = profile.campaignPlanningTimeframe!;
+      }
+      if (profile.purposeOfFundraising != null && profile.purposeOfFundraising!.isNotEmpty) {
+        purposeOfFundraisingController.text = profile.purposeOfFundraising!;
+      }
+
+      // Awards
+      if (profile.awardsRecognitions != null && profile.awardsRecognitions is List) {
+        final rawAwards = profile.awardsRecognitions as List;
+        if (rawAwards.isNotEmpty) {
+          hasAwards = true;
+          awards.clear();
+          for (var item in rawAwards) {
+            if (item is Map) {
+              final awd = AwardDetail();
+              awd.nameController.text = item['name']?.toString() ?? '';
+              awd.awardedByController.text = item['awardedBy']?.toString() ?? item['authority']?.toString() ?? '';
+              awd.yearController.text = item['year']?.toString() ?? '';
+              awd.descriptionController.text = item['description']?.toString() ?? '';
+              awd.existingDocumentUrl = item['supportingDocument']?.toString() ?? item['document']?.toString();
+              awards.add(awd);
+            }
+          }
+        }
+      }
+
+      // CSR / Corporate Flow
+      if (profile.csrAmountSpentPreviousYear != null && profile.csrAmountSpentPreviousYear!.isNotEmpty) {
+        selectedCsrAmountSpent = profile.csrAmountSpentPreviousYear!;
+      }
+      if (profile.csrFocusAreas != null) {
+        if (profile.csrFocusAreas is List) {
+          selectedCsrFocusAreas.clear();
+          for (var area in profile.csrFocusAreas) {
+            if (area != null && area.toString().isNotEmpty) {
+              if (csrFocusAreaOptions.contains(area.toString())) {
+                selectedCsrFocusAreas.add(area.toString());
+              } else {
+                selectedCsrFocusAreas.add('Others, please specify');
+                otherCsrFocusController.text = area.toString();
+              }
+            }
+          }
+        }
+      }
+      if (profile.fundingPreferences != null && profile.fundingPreferences.toString().isNotEmpty) {
+        selectedFundingPreference = profile.fundingPreferences.toString();
+      }
+      if (profile.csrOfficerDetails != null && profile.csrOfficerDetails is Map) {
+        final officer = profile.csrOfficerDetails as Map;
+        csrOfficerNameController.text = officer['name']?.toString() ?? '';
+        csrOfficerDesignationController.text = officer['designation']?.toString() ?? '';
+        csrOfficerDepartmentController.text = officer['department']?.toString() ?? '';
+        csrOfficerEmailController.text = officer['email']?.toString() ?? '';
+        csrOfficerPhoneController.text = officer['phone']?.toString() ?? '';
+        csrOfficerLinkedInController.text = officer['linkedIn']?.toString() ?? '';
+      }
+
+      // Declarations
+      if (profile.declarations != null && profile.declarations is Map) {
+        final decs = profile.declarations as Map;
+        dec1GenuineInfo = decs['infoTrueAccurate'] == true || decs['genuineInfo'] == true;
+        dec2DeclaredPurposesOnly = decs['declaredPurposesOnly'] == true;
+        dec3MaintainRecords = decs['maintainRecords'] == true;
+        dec4AgreesPrivacyPolicy = decs['privacyPolicyAgreed'] == true;
+        dec5AgreesKycAudit = decs['kycAgreed'] == true || decs['kycAuditAgreed'] == true;
+        dec6SuspensionUnderstood = decs['suspensionUnderstood'] == true;
+
+        corpDec1 = decs['infoTrueAccurate'] == true;
+        corpDec2 = decs['representativeAuthorised'] == true;
+        corpDec3 = decs['privacyPolicyAgreed'] == true;
+        corpDec4 = decs['kycAuditAgreed'] == true;
+        corpDec5 = decs['additionalDocumentsUnderstood'] == true;
+      }
+    } catch (e) {
+      debugPrint("Error prefilling bank details: $e");
+    }
   }
 
   @override
@@ -766,7 +900,7 @@ class _NgoBankDetailsScreenState extends State<NgoBankDetailsScreen> {
                         if (_formKey.currentState!.validate()) {
                           if (isCorporate) {
                             // Field 17 (f): Cancelled Cheque / Passbook
-                            if (_cancelledCheque == null) {
+                            if (_cancelledCheque == null && (_existingCancelledChequeUrl == null || _existingCancelledChequeUrl!.isEmpty)) {
                               showSnackBar("Please upload Cancelled Cheque / Passbook Image", false);
                               return;
                             }
@@ -798,7 +932,7 @@ class _NgoBankDetailsScreenState extends State<NgoBankDetailsScreen> {
                                   return;
                                 }
                                 // Brief description remains optional
-                                if (awd.documentFile == null) {
+                                if (awd.documentFile == null && (awd.existingDocumentUrl == null || awd.existingDocumentUrl!.isEmpty)) {
                                   showSnackBar("Please upload Supporting Document for Award ${i + 1}", false);
                                   return;
                                 }
@@ -812,7 +946,7 @@ class _NgoBankDetailsScreenState extends State<NgoBankDetailsScreen> {
                             }
                           } else {
                             // Field 17 (f): Cancelled Cheque / Passbook
-                            if (_cancelledCheque == null) {
+                            if (_cancelledCheque == null && (_existingCancelledChequeUrl == null || _existingCancelledChequeUrl!.isEmpty)) {
                               showSnackBar("Please upload Cancelled Cheque / Passbook Image", false);
                               return;
                             }
@@ -858,7 +992,7 @@ class _NgoBankDetailsScreenState extends State<NgoBankDetailsScreen> {
                                   return;
                                 }
                                 // Brief description remains optional
-                                if (awd.documentFile == null) {
+                                if (awd.documentFile == null && (awd.existingDocumentUrl == null || awd.existingDocumentUrl!.isEmpty)) {
                                   showSnackBar("Please upload Supporting Document for Award ${i + 1}", false);
                                   return;
                                 }
@@ -892,12 +1026,13 @@ class _NgoBankDetailsScreenState extends State<NgoBankDetailsScreen> {
                           List<Map<String, dynamic>> awardsList = hasAwards ? awards.map((a) => a.toJson()).toList() : [];
 
                           final Map<String, dynamic> finalNgoData = {...combinedData,
+                            'isResubmission': isResubmission,
                             'bankAccountHolder': accountNameController.text.trim(),
                             'bankName': bankNameController.text.trim(),
                             'bankBranch': branchAddressController.text.trim(),
                             'bankAccountNumber': accountNumberController.text.trim(),
                             'bankIFSC': ifscCodeController.text.trim(),
-                            'cancelledChequeDoc': _cancelledCheque,
+                            'cancelledChequeDoc': _cancelledCheque ?? _existingCancelledChequeUrl,
                             if (isCorporate) ...{
                               'csrAmountSpentPreviousYear': combinedData['csrAmountSpent'] ?? selectedCsrAmountSpent,
                               'csrFocusAreas': combinedData['csrFocusAreas'] ?? selectedCsrFocusAreas.toList(),
@@ -950,7 +1085,7 @@ class _NgoBankDetailsScreenState extends State<NgoBankDetailsScreen> {
                             bankBranch: branchAddressController.text.trim(),
                             bankAccountNumber: accountNumberController.text.trim(),
                             bankIFSC: ifscCodeController.text.trim(),
-                            cancelledChequeDoc: _cancelledCheque,
+                            cancelledChequeDoc: _cancelledCheque ?? _existingCancelledChequeUrl,
                           );
                         }
                       },
@@ -1027,6 +1162,7 @@ class _NgoBankDetailsScreenState extends State<NgoBankDetailsScreen> {
             hintText: "Enter Current Account Number",
             keyboardType: TextInputType.number,
             useBorder: true,
+            inputFormatters: [LengthLimitingTextInputFormatter(15)],
             borderColor: AppTheme.fieldBorderColor,
             borderRadius: 8,
             validator: (val) => val == null || val.trim().isEmpty ? 'Please enter account number' : null,
@@ -1062,10 +1198,14 @@ class _NgoBankDetailsScreenState extends State<NgoBankDetailsScreen> {
           _buildFileUploadBox(
             label: 'Upload Cancelled Cheque / Passbook Image',
             file: _cancelledCheque,
+            existingUrl: _existingCancelledChequeUrl,
             onTap: () => _pickDocumentOrImage(
               onFilePicked: (f) => setState(() => _cancelledCheque = f),
             ),
-            onRemove: () => setState(() => _cancelledCheque = null),
+            onRemove: () => setState(() {
+              _cancelledCheque = null;
+              _existingCancelledChequeUrl = null;
+            }),
           ),
         ],
       ),
@@ -1169,10 +1309,14 @@ class _NgoBankDetailsScreenState extends State<NgoBankDetailsScreen> {
           _buildFileUploadBox(
             label: 'Upload Award Document',
             file: awd.documentFile,
+            existingUrl: awd.existingDocumentUrl,
             onTap: () => _pickDocumentOrImage(
               onFilePicked: (f) => setState(() => awd.documentFile = f),
             ),
-            onRemove: () => setState(() => awd.documentFile = null),
+            onRemove: () => setState(() {
+              awd.documentFile = null;
+              awd.existingDocumentUrl = null;
+            }),
           ),
         ],
       ),
@@ -1358,10 +1502,15 @@ class _NgoBankDetailsScreenState extends State<NgoBankDetailsScreen> {
     required String label,
     required VoidCallback onTap,
     File? file,
+    String? existingUrl,
     VoidCallback? onRemove,
   }) {
-    bool hasFile = file != null;
-    String fileName = hasFile ? file.path.split('/').last : '';
+    bool hasLocalFile = file != null;
+    bool hasExistingUrl = existingUrl != null && existingUrl.isNotEmpty;
+    bool hasFile = hasLocalFile || hasExistingUrl;
+    String fileName = hasLocalFile
+        ? file.path.split('/').last
+        : (hasExistingUrl ? existingUrl.split('/').last : '');
     return Container(
       margin: const EdgeInsets.only(top: 8),
       child: GestureDetector(
@@ -1404,8 +1553,15 @@ class _NgoBankDetailsScreenState extends State<NgoBankDetailsScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        hasFile ? "File selected • Tap to change" : "(PDF, JPG, PNG)",
-                        style: AppFonts.regularText.copyWith(fontSize: 11, color: Colors.grey.shade600),
+                        hasLocalFile
+                            ? "File selected • Tap to change"
+                            : (hasExistingUrl
+                                ? "Saved Document • Tap to replace"
+                                : "(PDF, JPG, PNG)"),
+                        style: AppFonts.regularText.copyWith(
+                          fontSize: 11,
+                          color: hasExistingUrl ? Colors.green.shade700 : Colors.grey.shade600,
+                        ),
                       ),
                     ],
                   ),

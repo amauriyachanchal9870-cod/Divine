@@ -11,6 +11,9 @@ import '../Controller/auth_controller.dart';
 import '../Controller/wallet_controller.dart';
 import '../Controller/notification_controller.dart';
 import '../Controller/my_campaigns_controller.dart';
+import '../Controller/banner_support_controller.dart';
+import '../Controller/banner_request_controller.dart';
+import '../Services/banner_support/banner_mock_data_service.dart';
 
 class ManageTokens {
   static setUserTokens({
@@ -125,6 +128,13 @@ class ManageTokens {
       if (Get.isRegistered<MyCampaignsController>()) {
         Get.delete<MyCampaignsController>(force: true);
       }
+      if (Get.isRegistered<BannerSupportController>()) {
+        Get.delete<BannerSupportController>(force: true);
+      }
+      if (Get.isRegistered<BannerRequestController>()) {
+        Get.delete<BannerRequestController>(force: true);
+      }
+      BannerMockDataService.instance.resetAll();
       if (Get.isRegistered<AuthController>()) {
         final auth = Get.find<AuthController>();
         auth.verifiedPhone = null;

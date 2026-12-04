@@ -528,7 +528,11 @@ class NgoDetailsData {
           (parseString('status')?.toLowerCase() == 'verified' || parseString('status')?.toLowerCase() == 'active'),
       verificationStatus: parseString('verificationStatus', ['verification_status']) ?? parseString('status'),
       rejectionReason: parseString('rejectionReason', ['rejection_reason']),
-      moaAoaDocuments: json['moaAoaDocuments'] ??
+      moaAoaDocuments: json['moaAoaDocs'] ??
+          userMap?['moaAoaDocs'] ??
+          ngoMap?['moaAoaDocs'] ??
+          profileMap?['moaAoaDocs'] ??
+          json['moaAoaDocuments'] ??
           userMap?['moaAoaDocuments'] ??
           ngoMap?['moaAoaDocuments'] ??
           profileMap?['moaAoaDocuments'],

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import '../../Controller/profile_controller.dart';
 import '../../Controller/wallet_controller.dart';
 import '../../Controller/home_controller.dart';
+import '../../Controller/daan_controller.dart';
 import '../../Utilities/app_theme.dart';
 import '../../Utilities/app_string.dart';
 import '../../Utilities/app_fonts.dart';
@@ -23,6 +24,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
   late final RazorpayService _razorpayService;
   int _selectedCardIndex = -2; // -2 = Wallet Payment, 1 = Razorpay Gateway, 0 = Mastercard, etc.
   int _selectedMoreOption = -1; // -1 = none, 0 = net banking, 1 = other wallets
+  bool _isLoading = false;
 
   @override
   void initState() {
@@ -350,9 +352,13 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
   }
 
   Widget _buildBottomBar() {
-    final String amount = Get.arguments?['amount'] ?? '250';
+    final String amount = Get.arguments?['amount']?.toString() ?? '250';
     final String campaignId = Get.arguments?['campaignId'] ?? '';
     final bool isNgo = Get.arguments?['isNgo'] ?? false;
+    final bool isDaan = Get.arguments?['isDaan'] ?? false;
+    final String donorName = Get.arguments?['donorName'] ?? '';
+    final String donorPhone = Get.arguments?['donorPhone'] ?? '';
+    final String donorEmail = Get.arguments?['donorEmail'] ?? '';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -376,63 +382,137 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
               elevation: 0,
             ),
-            onPressed: () async {
-              final double amtVal = double.tryParse(amount) ?? 0.0;
-              if (amtVal < 50) {
-                showSnackBar("Amount should be more than 50rs", false);
-                return;
-              }
-              if (amtVal >= 10000000) {
-                showSnackBar("Amount should be less than 10000000rs", false);
-                return;
-              }
-
-              if (_selectedCardIndex == -2) {
-                if (campaignId.isEmpty) {
-                  showSnackBar("Invalid campaign.", false);
-                  return;
-                }
-                // Check wallet balance
-                final balance = _getEffectiveWalletBalance();
-                if (balance < amtVal) {
-                  showSnackBar("Insufficient balance for donate", false);
-                  return;
-                }
-
-                final success = await _profileController.donateWithWallet(context, campaignId, amtVal, isNgo: isNgo);
-                if (success) {
-                  _walletController.fetchWalletData(forceRefresh: true);
-                  if (Get.isRegistered<HomeController>()) {
-                    Get.find<HomeController>().fetchHomeData(forceRefresh: true);
-                  }
-                  Get.toNamed(MyRouters.paymentSuccessScreen);
-                }
-              } else if (_selectedCardIndex == 1) {
-                final profile = _profileController.profileData.value;
-                _razorpayService.openCheckout(
-                  amountInRupees: amtVal,
-                  description: campaignId.isNotEmpty ? "Campaign Donation" : "Donation Payment",
-                  userEmail: profile?.email ?? '',
-                  userPhone: profile?.phone ?? '',
-                  onSuccess: (response) {
-                    showSnackBar("Payment Successful! Payment ID: ${response.paymentId}", true);
-                    if (Get.isRegistered<HomeController>()) {
-                      Get.find<HomeController>().fetchHomeData();
+            onPressed: _isLoading
+                ? null
+                : () async {
+                    final double amtVal = double.tryParse(amount) ?? 0.0;
+                    if (amtVal <= 0) {
+                      showSnackBar("Please enter a valid donation amount", false);
+                      return;
                     }
-                    Get.toNamed(MyRouters.paymentSuccessScreen);
+                    if (!isDaan && amtVal < 50) {
+                      showSnackBar("Amount should be more than 50rs", false);
+                      return;
+                    }
+                    if (amtVal >= 10000000) {
+                      showSnackBar("Amount should be less than 10000000rs", false);
+                      return;
+                    }
+
+                    if (_selectedCardIndex == -2) {
+                      // Check wallet balance
+                      final balance = _getEffectiveWalletBalance();
+                      if (balance < amtVal) {
+                        showSnackBar("Insufficient balance for donate", false);
+                        return;
+                      }
+
+                      if (isDaan) {
+                        setState(() => _isLoading = true);
+                        final DaanController daanController = Get.isRegistered<DaanController>()
+                            ? Get.find<DaanController>()
+                            : Get.put(DaanController());
+                        final profile = _profileController.profileData.value;
+                        final success = await daanController.submitDaanDonation(
+                          context: context,
+                          donorName: donorName.isNotEmpty ? donorName : (profile?.name ?? ""),
+                          donorPhone: donorPhone.isNotEmpty ? donorPhone : (profile?.phone ?? ""),
+                          donorEmail: donorEmail.isNotEmpty ? donorEmail : (profile?.email ?? ""),
+                          paymentMethod: "Wallet",
+                        );
+                        if (mounted) setState(() => _isLoading = false);
+
+                        if (success) {
+                          _walletController.fetchWalletData(forceRefresh: true);
+                          if (Get.isRegistered<HomeController>()) {
+                            Get.find<HomeController>().fetchHomeData(forceRefresh: true);
+                          }
+                          Get.toNamed(MyRouters.paymentSuccessScreen);
+                        } else {
+                          showSnackBar("Failed to complete daan donation. Please try again.", false);
+                        }
+                      } else {
+                        if (campaignId.isEmpty) {
+                          showSnackBar("Invalid campaign.", false);
+                          return;
+                        }
+                        setState(() => _isLoading = true);
+                        final success = await _profileController.donateWithWallet(context, campaignId, amtVal, isNgo: isNgo);
+                        if (mounted) setState(() => _isLoading = false);
+                        if (success) {
+                          _walletController.fetchWalletData(forceRefresh: true);
+                          if (Get.isRegistered<HomeController>()) {
+                            Get.find<HomeController>().fetchHomeData(forceRefresh: true);
+                          }
+                          Get.toNamed(MyRouters.paymentSuccessScreen);
+                        }
+                      }
+                    } else if (_selectedCardIndex == 1) {
+                      final profile = _profileController.profileData.value;
+                      final email = donorEmail.isNotEmpty ? donorEmail : (profile?.email ?? '');
+                      final phone = donorPhone.isNotEmpty ? donorPhone : (profile?.phone ?? '');
+                      final name = donorName.isNotEmpty ? donorName : (profile?.name ?? '');
+
+                      _razorpayService.openCheckout(
+                        amountInRupees: amtVal,
+                        description: isDaan
+                            ? "Daan Donation"
+                            : (campaignId.isNotEmpty ? "Campaign Donation" : "Donation Payment"),
+                        userEmail: email,
+                        userPhone: phone,
+                        onSuccess: (response) async {
+                          showSnackBar("Payment Successful! Payment ID: ${response.paymentId}", true);
+                          if (isDaan) {
+                            final DaanController daanController = Get.isRegistered<DaanController>()
+                                ? Get.find<DaanController>()
+                                : Get.put(DaanController());
+                            await daanController.submitDaanDonation(
+                              context: context,
+                              donorName: name,
+                              donorPhone: phone,
+                              donorEmail: email,
+                              paymentMethod: "Online",
+                              transactionId: response.paymentId,
+                            );
+                          }
+                          _walletController.fetchWalletData(forceRefresh: true);
+                          if (Get.isRegistered<HomeController>()) {
+                            Get.find<HomeController>().fetchHomeData();
+                          }
+                          Get.toNamed(MyRouters.paymentSuccessScreen);
+                        },
+                        onFailure: (response) {
+                          showSnackBar(response.message ?? "Payment Failed. Please try again.", false);
+                        },
+                      );
+                    } else {
+                      if (isDaan) {
+                        final DaanController daanController = Get.isRegistered<DaanController>()
+                            ? Get.find<DaanController>()
+                            : Get.put(DaanController());
+                        final profile = _profileController.profileData.value;
+                        await daanController.submitDaanDonation(
+                          context: context,
+                          donorName: donorName.isNotEmpty ? donorName : (profile?.name ?? ""),
+                          donorPhone: donorPhone.isNotEmpty ? donorPhone : (profile?.phone ?? ""),
+                          donorEmail: donorEmail.isNotEmpty ? donorEmail : (profile?.email ?? ""),
+                          paymentMethod: "Online",
+                        );
+                      }
+                      _walletController.fetchWalletData(forceRefresh: true);
+                      if (Get.isRegistered<HomeController>()) {
+                        Get.find<HomeController>().fetchHomeData();
+                      }
+                      Get.toNamed(MyRouters.paymentSuccessScreen);
+                    }
                   },
-                  onFailure: (response) {
-                    showSnackBar(response.message ?? "Payment Failed. Please try again.", false);
-                  },
-                );
-              } else {
-                if (Get.isRegistered<HomeController>()) {
-                  Get.find<HomeController>().fetchHomeData();
-                }
-                Get.toNamed(MyRouters.paymentSuccessScreen);
-              }
-            },
-            child: Text("${AppString.pay.tr} ₹$amount", style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+            child: _isLoading
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2.5),
+                  )
+                : Text("${AppString.pay.tr} ₹$amount", style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
           ),
         ),
       ),

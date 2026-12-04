@@ -174,6 +174,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   }),
                   
                   const SizedBox(height: 24),
+
+                  // Banner & Promotion Group
+                  Text(
+                    AppString.bannerPromotion.tr,
+                    style: AppFonts.semiBoldText.copyWith(fontSize: 14, color: AppTheme.hintTextColor),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppTheme.whiteColor,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.fieldBorderColor.withValues(alpha: 0.6)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.blackColor.withValues(alpha: 0.015),
+                          blurRadius: 8,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        _buildMenuTile(
+                          '',
+                          AppString.bannerSupport.tr,
+                          () => Get.toNamed(MyRouters.bannerSupportScreen),
+                          iconData: Icons.campaign_outlined,
+                        ),
+                        _buildMenuTile(
+                          '',
+                          AppString.myBannerRequest.tr,
+                          () => Get.toNamed(MyRouters.myBannerRequestsScreen),
+                          iconData: Icons.photo_library_outlined,
+                          showDivider: false,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
                   
                   // Info & Support Group
                   Text(
@@ -444,7 +484,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildMenuTile(String iconAsset, String title, VoidCallback onTap, {bool showDivider = true}) {
+  Widget _buildMenuTile(
+    String iconAsset,
+    String title,
+    VoidCallback onTap, {
+    bool showDivider = true,
+    IconData? iconData,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
@@ -454,17 +500,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
             child: Row(
               children: [
-                Image.asset(
-                  iconAsset, 
-                  width: 20, 
-                  height: 20,
-                  fit: BoxFit.contain,
-                ),
+                iconData != null
+                    ? Icon(
+                        iconData,
+                        size: 20,
+                        color: AppTheme.primaryDeepBlue,
+                      )
+                    : Image.asset(
+                        iconAsset,
+                        width: 20,
+                        height: 20,
+                        fit: BoxFit.contain,
+                      ),
                 const SizedBox(width: 16),
                 Expanded(
                   child: Text(
-                    title, 
-                    style: AppFonts.mediumText.copyWith(fontSize: 14, color: Colors.black87)
+                    title,
+                    style: AppFonts.mediumText.copyWith(fontSize: 14, color: Colors.black87),
                   ),
                 ),
                 Icon(Icons.chevron_right, color: AppTheme.textGrey400, size: 20),

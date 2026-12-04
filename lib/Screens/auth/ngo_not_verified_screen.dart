@@ -6,6 +6,8 @@ import '../../Utilities/custom_button.dart';
 import '../../Routes/my_routes.dart';
 
 import '../../Token Manager/token_manager.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../../Controller/profile_controller.dart';
 
 class NgoNotVerifiedScreen extends StatelessWidget {
   const NgoNotVerifiedScreen({super.key});
@@ -154,6 +156,45 @@ class NgoNotVerifiedScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                   showCenter: true,
                 ),
+                if (isRejected) ...[
+                  const SizedBox(height: 12),
+                  CustomButton(
+                    height: 50,
+                    width: double.infinity,
+                    title: "Edit",
+                    onTap: () async {
+                      String userRole = args?['role']?.toString().trim() ?? '';
+                      if (userRole.isEmpty) {
+                        try {
+                          final prefs = await SharedPreferences.getInstance();
+                          userRole = prefs.getString('role')?.trim() ?? '';
+                        } catch (_) {}
+                      }
+                      if (userRole.isEmpty) {
+                        try {
+                          final profileCtrl = Get.isRegistered<ProfileController>() ? Get.find<ProfileController>() : null;
+                          userRole = profileCtrl?.profileData.value?.role?.trim() ?? '';
+                        } catch (_) {}
+                      }
+                      if (userRole.isEmpty) {
+                        userRole = 'ngo';
+                      }
+                      Get.toNamed(
+                        MyRouters.ngoProfileSetupScreen,
+                        arguments: {
+                          'isResubmission': true,
+                          'isEdit': true,
+                          'role': userRole,
+                        },
+                      );
+                    },
+                    color: Colors.white,
+                    titleColor: AppTheme.primaryDeepBlue,
+                    border: Border.all(color: AppTheme.primaryDeepBlue, width: 1.5),
+                    borderRadius: BorderRadius.circular(10),
+                    showCenter: true,
+                  ),
+                ],
                 const SizedBox(height: 24),
               ],
             ),

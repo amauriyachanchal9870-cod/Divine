@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
+import 'package:loading_animation_widget/loading_animation_widget.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import '../../Controller/daan_controller.dart';
 import '../../Controller/profile_controller.dart';
 import '../../Controller/wallet_controller.dart';
+import '../../Controller/home_controller.dart';
+import '../../Utilities/app_theme.dart';
 import '../../Controller/home_controller.dart';
 import '../../Utilities/app_theme.dart';
 import '../../Utilities/app_assets.dart';
@@ -438,62 +441,34 @@ class ReviewPayScreen extends StatelessWidget {
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                 elevation: 0,
               ),
-              onPressed: isLoading
-                  ? null
-                  : () async {
-                      if (total <= 0) {
-                        showSnackBar("Please add at least one item to donate.", false);
-                        return;
-                      }
+              onPressed: () {
+                if (total <= 0) {
+                  showSnackBar("Please add at least one item to donate.", false);
+                  return;
+                }
 
-                      // Check wallet balance
-                      final walletController = Get.isRegistered<WalletController>()
-                          ? Get.find<WalletController>()
-                          : Get.put(WalletController());
-                      final wBal = walletController.walletBalance.value;
-                      final pBal = profileController.profileData.value?.walletBalance ?? 0.0;
-                      final double hBal = Get.isRegistered<HomeController>() ? ((Get.find<HomeController>().homeData.value?.user?.walletBalance ?? 0).toDouble()) : 0.0;
-                      final walletBalance = wBal > 0 ? wBal : (pBal > 0 ? pBal : hBal);
-                      if (total > walletBalance) {
-                        showSnackBar("Insufficient balance for donate", false);
-                        return;
-                      }
-
-                      final profile = profileController.profileData.value;
-                      final success = await controller.submitDaanDonation(
-                        context: context,
-                        donorName: profile?.name ?? "",
-                        donorPhone: profile?.phone ?? "",
-                        donorEmail: profile?.email ?? "",
-                      );
-
-                      if (success) {
-                        walletController.fetchWalletData(forceRefresh: true);
-                        if (Get.isRegistered<HomeController>()) {
-                          Get.find<HomeController>().fetchHomeData(forceRefresh: true);
-                        }
-                        Get.toNamed(MyRouters.paymentSuccessScreen);
-                      }
-                    },
+                final profile = profileController.profileData.value;
+                Get.toNamed(
+                  MyRouters.paymentMethodScreen,
+                  arguments: {
+                    'amount': total.toString(),
+                    'isDaan': true,
+                    'donorName': profile?.name ?? "",
+                    'donorPhone': profile?.phone ?? "",
+                    'donorEmail': profile?.email ?? "",
+                  },
+                );
+              },
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 4.0),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    isLoading
-                        ? SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: LoadingAnimationWidget.threeRotatingDots(
-                              color: Colors.white,
-                              size: 20,
-                            ),
-                          )
-                        : const Text(
-                            "Donate now",
-                            style:
-                                TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
-                          ),
+                    const Text(
+                      "Donate now",
+                      style:
+                          TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                    ),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       mainAxisAlignment: MainAxisAlignment.center,

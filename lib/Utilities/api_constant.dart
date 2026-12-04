@@ -18,6 +18,7 @@ class ApiUrls{
   static const String removeDeviceTokenUrl = "$apiBaseUrl/device-token/remove";
   static const String homeUrl = "$apiBaseUrl/home";
   static String bannersUrl(String screen) => "$apiBaseUrl/banners?screen=$screen";
+  static const String bannerSupportPlansUrl = "$apiBaseUrl/banner-support/plans";
   static const String notificationsUrl = "$apiBaseUrl/donor/notifications";
   static const String readNotificationsUrl = "$apiBaseUrl/donor/notifications/read";
   static const String recentSearchesUrl = "$apiBaseUrl/donor/recent-searches";

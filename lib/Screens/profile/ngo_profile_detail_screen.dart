@@ -1691,6 +1691,7 @@ class _NgoProfileDetailScreenState extends State<NgoProfileDetailScreen> {
   Widget _buildField11(ProfileData p) {
     final bool hasCert = (p.certificate12A != null && p.certificate12A!.isNotEmpty) ||
         (p.registration12A != null && p.registration12A!.isNotEmpty);
+    final number = p.registration12A ?? '';
     final docUrl = p.certificate12A ?? '';
 
     return _buildCard(
@@ -1698,9 +1699,22 @@ class _NgoProfileDetailScreenState extends State<NgoProfileDetailScreen> {
       icon: Icons.verified_outlined,
       iconColor: const Color(0xFF059669),
       trailing: _buildYesNoBadge(hasCert),
-      child: hasCert && docUrl.isNotEmpty
-          ? _buildDocumentButton("12A Certificate", docUrl)
-          : (hasCert ? const Text("Certified (No document attached)") : const SizedBox.shrink()),
+      child: hasCert
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (number.isNotEmpty) ...[
+                  _buildHighlightNumberRow("12A Certificate Number", number),
+                  const SizedBox(height: 8),
+                ],
+                if (docUrl.isNotEmpty) ...[
+                  _buildDocumentButton("12A Certificate", docUrl),
+                ] else if (number.isEmpty) ...[
+                  const Text("Certified (No document attached)"),
+                ],
+              ],
+            )
+          : const SizedBox.shrink(),
     );
   }
 
@@ -1710,6 +1724,7 @@ class _NgoProfileDetailScreenState extends State<NgoProfileDetailScreen> {
   Widget _buildField12(ProfileData p) {
     final bool hasCert = (p.certificate80G != null && p.certificate80G!.isNotEmpty) ||
         (p.registration80G != null && p.registration80G!.isNotEmpty);
+    final number = p.registration80G ?? '';
     final docUrl = p.certificate80G ?? '';
 
     return _buildCard(
@@ -1717,9 +1732,22 @@ class _NgoProfileDetailScreenState extends State<NgoProfileDetailScreen> {
       icon: Icons.card_giftcard_outlined,
       iconColor: const Color(0xFF059669),
       trailing: _buildYesNoBadge(hasCert),
-      child: hasCert && docUrl.isNotEmpty
-          ? _buildDocumentButton("80G Certificate", docUrl)
-          : (hasCert ? const Text("Certified (No document attached)") : const SizedBox.shrink()),
+      child: hasCert
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (number.isNotEmpty) ...[
+                  _buildHighlightNumberRow("80G Certificate Number", number),
+                  const SizedBox(height: 8),
+                ],
+                if (docUrl.isNotEmpty) ...[
+                  _buildDocumentButton("80G Certificate", docUrl),
+                ] else if (number.isEmpty) ...[
+                  const Text("Certified (No document attached)"),
+                ],
+              ],
+            )
+          : const SizedBox.shrink(),
     );
   }
 
@@ -1926,6 +1954,9 @@ class _NgoProfileDetailScreenState extends State<NgoProfileDetailScreen> {
                           children: [
                             Text(
                               accNo,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              softWrap: true,
                               style: GoogleFonts.robotoMono(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF1E293B)),
                             ),
                             const SizedBox(width: 6),

@@ -96,6 +96,7 @@ class AuthNavigationHelper {
           'verificationStatus': 'Rejected',
           'rejectionReason': rejectionReason ?? reason,
           'message': reason,
+          'role': effectiveRole ?? normalizedRole ?? 'ngo',
         },
       );
       return;
@@ -120,6 +121,7 @@ class AuthNavigationHelper {
         arguments: {
           'isRejected': false,
           'verificationStatus': 'Pending',
+          'role': effectiveRole ?? normalizedRole ?? 'ngo',
           if (customMessage != null && customMessage.isNotEmpty) 'message': customMessage,
         },
       );
@@ -139,6 +141,7 @@ class AuthNavigationHelper {
       arguments: {
         'isRejected': false,
         'verificationStatus': status ?? 'Pending',
+        'role': effectiveRole ?? normalizedRole ?? 'ngo',
         if (customMessage != null && customMessage.isNotEmpty) 'message': customMessage,
       },
     );

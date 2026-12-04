@@ -244,15 +244,14 @@ class ProfileController extends GetxController {
     }
 
     // Server 2: Catbox — permanent URL (https://files.catbox.moe/xxxxx.jpg)
-    // Note: May be blocked on some Indian mobile IPs. Use WiFi or after ImgBB is configured.
-    print("🔄 [uploadFile] Trying Server 2: Catbox (45s)...");
+    print("🔄 [uploadFile] Trying Server 2: Catbox (25s)...");
     try {
       final client = http.Client();
       try {
         final request = http.MultipartRequest('POST', Uri.parse('https://catbox.moe/user/api.php'));
         request.fields['reqtype'] = 'fileupload';
         request.files.add(await http.MultipartFile.fromPath('fileToUpload', file.path));
-        final streamedResponse = await client.send(request).timeout(const Duration(seconds: 45));
+        final streamedResponse = await client.send(request).timeout(const Duration(seconds: 25));
         final responseData = await streamedResponse.stream.bytesToString();
         print("✅ [Catbox] Status: ${streamedResponse.statusCode}");
         print("✅ [Catbox] Response: $responseData");
@@ -261,30 +260,118 @@ class ProfileController extends GetxController {
           if (url.startsWith('https://files.catbox.moe/')) {
             print("✅ [Catbox] Upload SUCCESS: $url");
             return url;
-          } else {
-            print("⚠️ [Catbox] Unexpected response: $responseData");
           }
-        } else {
-          print("⚠️ [Catbox] Non-200 status: ${streamedResponse.statusCode}, body: $responseData");
         }
       } finally {
         client.close();
       }
-    } catch (e, stackTrace) {
+    } catch (e) {
       print("❌ [Catbox] EXCEPTION: $e");
-      print("❌ [Catbox] StackTrace: $stackTrace");
     }
 
-    // Server 3: ImgBB retry — second attempt with multipart instead of base64 (IMAGES ONLY)
+    // Server 3: Litterbox (Catbox alternate upload endpoint - accepts PDFs & all files)
+    print("🔄 [uploadFile] Trying Server 3: Litterbox (25s)...");
+    try {
+      final client = http.Client();
+      try {
+        final request = http.MultipartRequest('POST', Uri.parse('https://litterbox.catbox.moe/resources/internals/api.php'));
+        request.fields['reqtype'] = 'fileupload';
+        request.fields['time'] = '72h';
+        request.files.add(await http.MultipartFile.fromPath('fileToUpload', file.path));
+        final streamedResponse = await client.send(request).timeout(const Duration(seconds: 25));
+        final responseData = await streamedResponse.stream.bytesToString();
+        print("✅ [Litterbox] Status: ${streamedResponse.statusCode}");
+        print("✅ [Litterbox] Response: $responseData");
+        if (streamedResponse.statusCode == 200) {
+          final url = responseData.trim();
+          if (url.startsWith('https://litter.catbox.moe/')) {
+            print("✅ [Litterbox] Upload SUCCESS: $url");
+            return url;
+          }
+        }
+      } finally {
+        client.close();
+      }
+    } catch (e) {
+      print("❌ [Litterbox] EXCEPTION: $e");
+    }
+
+    // Server 4: tmpfiles.org (Accepts PDF, images, all documents — direct download/view link)
+    print("🔄 [uploadFile] Trying Server 4: Tmpfiles (25s)...");
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse('https://tmpfiles.org/api/v1/upload'));
+      request.files.add(await http.MultipartFile.fromPath('file', file.path));
+      final streamedResponse = await request.send().timeout(const Duration(seconds: 25));
+      final responseData = await streamedResponse.stream.bytesToString();
+      print("✅ [Tmpfiles] Status: ${streamedResponse.statusCode} | Body: $responseData");
+      if (streamedResponse.statusCode == 200) {
+        final jsonResp = jsonDecode(responseData);
+        if (jsonResp['status'] == 'success') {
+          final rawUrl = jsonResp['data']?['url']?.toString();
+          if (rawUrl != null && rawUrl.isNotEmpty) {
+            final directUrl = rawUrl.replaceFirst('https://tmpfiles.org/', 'https://tmpfiles.org/dl/');
+            print("✅ [Tmpfiles] Upload SUCCESS: $directUrl");
+            return directUrl;
+          }
+        }
+      }
+    } catch (e) {
+      print("❌ [Tmpfiles] EXCEPTION: $e");
+    }
+
+    // Server 5: pixeldrain.com (Global CDN for all file types including PDF)
+    print("🔄 [uploadFile] Trying Server 5: Pixeldrain (25s)...");
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse('https://pixeldrain.com/api/file'));
+      request.files.add(await http.MultipartFile.fromPath('file', file.path));
+      final streamedResponse = await request.send().timeout(const Duration(seconds: 25));
+      final responseData = await streamedResponse.stream.bytesToString();
+      print("✅ [Pixeldrain] Status: ${streamedResponse.statusCode} | Body: $responseData");
+      if (streamedResponse.statusCode == 200 || streamedResponse.statusCode == 201) {
+        final jsonResp = jsonDecode(responseData);
+        final fileId = jsonResp['id']?.toString();
+        if (fileId != null && fileId.isNotEmpty) {
+          final url = 'https://pixeldrain.com/api/file/$fileId';
+          print("✅ [Pixeldrain] Upload SUCCESS: $url");
+          return url;
+        }
+      }
+    } catch (e) {
+      print("❌ [Pixeldrain] EXCEPTION: $e");
+    }
+
+    // Server 6: file.io (Alternative direct file uploader)
+    print("🔄 [uploadFile] Trying Server 6: File.io (20s)...");
+    try {
+      final request = http.MultipartRequest('POST', Uri.parse('https://file.io'));
+      request.files.add(await http.MultipartFile.fromPath('file', file.path));
+      final streamedResponse = await request.send().timeout(const Duration(seconds: 20));
+      final responseData = await streamedResponse.stream.bytesToString();
+      print("✅ [File.io] Status: ${streamedResponse.statusCode} | Body: $responseData");
+      if (streamedResponse.statusCode == 200) {
+        final jsonResp = jsonDecode(responseData);
+        if (jsonResp['success'] == true) {
+          final link = jsonResp['link']?.toString();
+          if (link != null && link.isNotEmpty) {
+            print("✅ [File.io] Upload SUCCESS: $link");
+            return link;
+          }
+        }
+      }
+    } catch (e) {
+      print("❌ [File.io] EXCEPTION: $e");
+    }
+
+    // Server 7: ImgBB retry — second attempt with multipart instead of base64 (IMAGES ONLY)
     if (!isPdf && imgbbKey != 'YOUR_IMGBB_API_KEY_HERE' && imgbbKey.isNotEmpty) {
-      print("🔄 [uploadFile] Trying Server 3: ImgBB (multipart retry)...");
+      print("🔄 [uploadFile] Trying Server 7: ImgBB (multipart retry)...");
       try {
         final request = http.MultipartRequest(
           'POST',
           Uri.parse('https://api.imgbb.com/1/upload?key=$imgbbKey'),
         );
         request.files.add(await http.MultipartFile.fromPath('image', file.path));
-        final streamedResponse = await request.send().timeout(const Duration(seconds: 45));
+        final streamedResponse = await request.send().timeout(const Duration(seconds: 30));
         final responseData = await streamedResponse.stream.bytesToString();
         print("✅ [ImgBB-retry] Status: ${streamedResponse.statusCode}");
         print("✅ [ImgBB-retry] Response: $responseData");

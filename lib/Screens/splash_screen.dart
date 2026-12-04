@@ -10,6 +10,7 @@ import '../Services/notification_router.dart';
 import '../Services/auth_navigation_helper.dart';
 import '../Repo/common_repo.dart';
 import '../Model/profile_model.dart';
+import '../Controller/profile_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -53,6 +54,12 @@ class _SplashScreenState extends State<SplashScreen> {
           if (response != null) {
             final jsonResponse = jsonDecode(response);
             final profileModel = ProfileModel.fromJson(jsonResponse);
+            if (profileModel.data != null) {
+              final profileCtrl = Get.isRegistered<ProfileController>()
+                  ? Get.find<ProfileController>()
+                  : Get.put(ProfileController());
+              profileCtrl.profileData.value = profileModel.data!;
+            }
 
             final dynamic verificationStatus = profileModel.verificationStatus ??
                 profileModel.data?.verificationStatus ??

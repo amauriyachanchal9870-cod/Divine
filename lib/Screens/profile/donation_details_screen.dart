@@ -301,7 +301,7 @@ class DonationDetailsScreen extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          "80G Tax Exemption Eligible",
+                          "80G Tax Benefit",
                           style: AppFonts.semiBoldText.copyWith(
                             fontSize: 13,
                             color: const Color(0xFF1E40AF),
@@ -309,7 +309,7 @@ class DonationDetailsScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          "This donation qualifies for a 50% deduction under Section 80G of the Income Tax Act. Download and keep this receipt for tax return filing.",
+                          "Donations made to eligible institutions may qualify for tax deduction under Section 80G of the Income-tax Act, 1961, subject to applicable conditions and limits. Please retain this receipt for your income tax records.",
                           style: AppFonts.regularText.copyWith(
                             fontSize: 11,
                             color: const Color(0xFF3B82F6),

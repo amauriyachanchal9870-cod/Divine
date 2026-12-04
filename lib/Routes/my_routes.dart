@@ -64,6 +64,17 @@ import '../Screens/profile/ngo_profile_detail_screen.dart';
 import '../Screens/profile/ngo_dashboard_screen.dart';
 import '../Controller/home_controller.dart';
 import '../Controller/daan_controller.dart';
+import '../Controller/banner_support_controller.dart';
+import '../Controller/banner_request_controller.dart';
+import '../Screens/banner_support/banner_support_screen.dart';
+import '../Screens/banner_support/support_summary_screen.dart';
+import '../Screens/banner_support/support_payment_success_screen.dart';
+import '../Screens/banner_support/my_banner_supports_screen.dart';
+import '../Screens/banner_request/my_banner_requests_screen.dart';
+import '../Screens/banner_request/create_banner_request_screen.dart';
+import '../Screens/banner_request/select_campaign_screen.dart';
+import '../Screens/banner_request/select_banner_location_screen.dart';
+import '../Screens/banner_request/banner_request_success_screen.dart';
 import '../Screens/coming_soon_screen.dart';
 
 class MyRouters {
@@ -128,6 +139,17 @@ class MyRouters {
   static var ngoProfileDetailScreen = "/ngoProfileDetailScreen";
   static var ngoDashboardScreen = "/ngoDashboardScreen";
   static var comingSoonScreen = "/comingSoonScreen";
+
+  // Banner Support & My Banner Request
+  static var bannerSupportScreen = "/bannerSupportScreen";
+  static var supportSummaryScreen = "/supportSummaryScreen";
+  static var supportPaymentSuccessScreen = "/supportPaymentSuccessScreen";
+  static var myBannerSupportsScreen = "/myBannerSupportsScreen";
+  static var myBannerRequestsScreen = "/myBannerRequestsScreen";
+  static var createBannerRequestScreen = "/createBannerRequestScreen";
+  static var selectCampaignScreen = "/selectCampaignScreen";
+  static var selectBannerLocationScreen = "/selectBannerLocationScreen";
+  static var bannerRequestSuccessScreen = "/bannerRequestSuccessScreen";
 
   static var route = [
     GetPage(name: '/', page: () => const SplashScreen()),
@@ -233,5 +255,65 @@ class MyRouters {
     GetPage(name: "/ngoProfileDetailScreen", page: () => const NgoProfileDetailScreen()),
     GetPage(name: "/ngoDashboardScreen", page: () => const NgoDashboardScreen()),
     GetPage(name: "/comingSoonScreen", page: () => const ComingSoonScreen()),
+
+    // Banner Support Flow
+    GetPage(
+      name: "/bannerSupportScreen",
+      page: () => const BannerSupportScreen(),
+      binding: BindingsBuilder(() {
+        if (!Get.isRegistered<BannerSupportController>()) {
+          Get.lazyPut<BannerSupportController>(() => BannerSupportController());
+        }
+      }),
+    ),
+    GetPage(
+      name: "/supportSummaryScreen",
+      page: () => const SupportSummaryScreen(),
+    ),
+    GetPage(
+      name: "/supportPaymentSuccessScreen",
+      page: () => const SupportPaymentSuccessScreen(),
+    ),
+    GetPage(
+      name: "/myBannerSupportsScreen",
+      page: () => const MyBannerSupportsScreen(),
+      binding: BindingsBuilder(() {
+        if (!Get.isRegistered<BannerSupportController>()) {
+          Get.lazyPut<BannerSupportController>(() => BannerSupportController());
+        }
+      }),
+    ),
+
+    // My Banner Request Flow
+    GetPage(
+      name: "/myBannerRequestsScreen",
+      page: () => const MyBannerRequestsScreen(),
+      binding: BindingsBuilder(() {
+        if (!Get.isRegistered<BannerRequestController>()) {
+          Get.lazyPut<BannerRequestController>(() => BannerRequestController());
+        }
+      }),
+    ),
+    GetPage(
+      name: "/createBannerRequestScreen",
+      page: () => const CreateBannerRequestScreen(),
+      binding: BindingsBuilder(() {
+        if (!Get.isRegistered<BannerRequestController>()) {
+          Get.lazyPut<BannerRequestController>(() => BannerRequestController());
+        }
+      }),
+    ),
+    GetPage(
+      name: "/selectCampaignScreen",
+      page: () => const SelectCampaignScreen(),
+    ),
+    GetPage(
+      name: "/selectBannerLocationScreen",
+      page: () => const SelectBannerLocationScreen(),
+    ),
+    GetPage(
+      name: "/bannerRequestSuccessScreen",
+      page: () => const BannerRequestSuccessScreen(),
+    ),
   ];
 }

@@ -93,11 +93,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   // ===========================================================================
   // Field 11: 12A Certification (Editable)
   bool _has12A = false;
+  late TextEditingController _cert12aNumberController;
   File? _cert12aFile;
   String? _existingCert12aUrl;
 
   // Field 12: 80G Certification (Editable)
   bool _has80G = false;
+  late TextEditingController _cert80gNumberController;
   File? _cert80gFile;
   String? _existingCert80gUrl;
 
@@ -156,6 +158,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _csrOfficerPhoneController = TextEditingController();
     _csrOfficerLinkedInController = TextEditingController();
 
+    _cert12aNumberController = TextEditingController();
+    _cert80gNumberController = TextEditingController();
     _darpanNumberController = TextEditingController();
     _csr1NumberController = TextEditingController();
     _fcraNumberController = TextEditingController();
@@ -256,11 +260,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       // NGO Specific field initializations
       _has12A = (p.certificate12A != null && p.certificate12A!.isNotEmpty) ||
           (p.registration12A != null && p.registration12A!.isNotEmpty);
-      _existingCert12aUrl = p.certificate12A ?? p.registration12A;
+      _cert12aNumberController.text = p.registration12A ?? '';
+      _existingCert12aUrl = p.certificate12A;
 
       _has80G = (p.certificate80G != null && p.certificate80G!.isNotEmpty) ||
           (p.registration80G != null && p.registration80G!.isNotEmpty);
-      _existingCert80gUrl = p.certificate80G ?? p.registration80G;
+      _cert80gNumberController.text = p.registration80G ?? '';
+      _existingCert80gUrl = p.certificate80G;
 
       _hasDarpan = p.hasDarpan == true ||
           (p.darpanNumber != null && p.darpanNumber!.isNotEmpty) ||
@@ -335,6 +341,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _csrOfficerPhoneController.dispose();
     _csrOfficerLinkedInController.dispose();
 
+    _cert12aNumberController.dispose();
+    _cert80gNumberController.dispose();
     _darpanNumberController.dispose();
     _csr1NumberController.dispose();
     _fcraNumberController.dispose();
@@ -743,6 +751,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           certTitle: "12A Certificate",
           hasCert: _has12A,
           onChanged: (val) => setState(() => _has12A = val),
+          numberController: _cert12aNumberController,
+          numberHint: "Enter 12A Registration/Certificate Number",
           selectedFile: _cert12aFile,
           existingUrl: _existingCert12aUrl,
           onPickFile: () => _pickDocumentFile((f) => setState(() => _cert12aFile = f)),
@@ -756,6 +766,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           certTitle: "80G Certificate",
           hasCert: _has80G,
           onChanged: (val) => setState(() => _has80G = val),
+          numberController: _cert80gNumberController,
+          numberHint: "Enter 80G Registration/Certificate Number",
           selectedFile: _cert80gFile,
           existingUrl: _existingCert80gUrl,
           onPickFile: () => _pickDocumentFile((f) => setState(() => _cert80gFile = f)),
@@ -1416,12 +1428,14 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           // Field 11: 12A
           "has12A": _has12A,
           "certificate12A": _has12A ? (cert12aUrl ?? '') : '',
-          "registration12A": _has12A ? (cert12aUrl ?? '') : '',
+          "registration12A": _has12A ? _cert12aNumberController.text.trim() : '',
+          "registration12a": _has12A ? _cert12aNumberController.text.trim() : '',
 
           // Field 12: 80G
           "has80G": _has80G,
           "certificate80G": _has80G ? (cert80gUrl ?? '') : '',
-          "registration80G": _has80G ? (cert80gUrl ?? '') : '',
+          "registration80G": _has80G ? _cert80gNumberController.text.trim() : '',
+          "registration80g": _has80G ? _cert80gNumberController.text.trim() : '',
 
           // Field 13: DARPAN
           "hasDarpan": _hasDarpan,

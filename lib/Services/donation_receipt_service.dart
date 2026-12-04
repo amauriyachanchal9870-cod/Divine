@@ -313,7 +313,7 @@ class DonationReceiptService {
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
                       pw.Text(
-                        "Tax Exemption Benefit (Section 80G)",
+                        "80G Tax Benefit",
                         style: pw.TextStyle(
                           fontSize: 11,
                           fontWeight: pw.FontWeight.bold,
@@ -322,7 +322,7 @@ class DonationReceiptService {
                       ),
                       pw.SizedBox(height: 4),
                       pw.Text(
-                        "Donations made to Divine Foundation are eligible for tax deduction under Section 80G of the Income Tax Act, 1961. Please retain this receipt for claiming tax deductions while filing income tax returns.",
+                        "Donations made to eligible institutions may qualify for tax deduction under Section 80G of the Income-tax Act, 1961, subject to applicable conditions and limits. Please retain this receipt for your income tax records.",
                         style: const pw.TextStyle(
                           fontSize: 9,
                           color: PdfColors.grey700,

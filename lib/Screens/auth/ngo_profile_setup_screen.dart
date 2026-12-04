@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,6 +6,7 @@ import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:dotted_border/dotted_border.dart';
+import 'package:country_picker/country_picker.dart';
 import '../../Controller/auth_controller.dart';
 import '../../Utilities/app_theme.dart';
 import '../../Utilities/app_string.dart';
@@ -66,24 +68,30 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
   // Item 3: Registered Address & Registration Certificate Document
   final TextEditingController addressController = TextEditingController();
   File? _addressCertificate;
+  String? _existingAddressCertUrl;
 
   // Item 4: Logo of Organization
   File? _logoImage;
+  String? _existingLogoUrl;
 
   // Item 5: MOA & AOA / Trust Deed / Society Bye-laws (multiple documents)
   final List<File> _moaAoaFiles = [];
+  final List<String> _existingMoaAoaUrls = [];
 
   // Item 6: PAN & Document
   final TextEditingController panController = TextEditingController();
   File? _panDoc;
+  String? _existingPanDocUrl;
 
   // Item 7: TAN & Document
   final TextEditingController tanController = TextEditingController();
   File? _tanDoc;
+  String? _existingTanDocUrl;
 
   // Item 8 (Corporate): GST & Document
   final TextEditingController gstController = TextEditingController();
   File? _gstDoc;
+  String? _existingGstDocUrl;
 
   // Item 9: Brief Profile of your Organization
   final TextEditingController briefProfileController = TextEditingController();
@@ -93,15 +101,18 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
   final TextEditingController fillerNameController = TextEditingController();
   final TextEditingController fillerDesignationController = TextEditingController();
   final TextEditingController fillerPhoneController = TextEditingController();
+  Country _fillerCountry = Country.parse('IN');
   final TextEditingController fillerEmailController = TextEditingController();
   final TextEditingController fillerPanController = TextEditingController();
   final TextEditingController fillerAadharController = TextEditingController();
   File? _authorityLetterImage;
+  String? _existingAuthorityLetterUrl;
   final TextEditingController websiteUrlController = TextEditingController();
   final TextEditingController csrObligationController = TextEditingController();
 
   late String role;
   bool isCorporate = false;
+  bool isResubmission = false;
 
   final ImagePicker _picker = ImagePicker();
 
@@ -116,6 +127,7 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
   void initState() {
     super.initState();
     final args = Get.arguments;
+    isResubmission = (args != null && (args['isResubmission'] == true || args['isEdit'] == true));
     role = (args != null && args['role'] != null) ? args['role'].toString().toLowerCase() : 'ngo';
     isCorporate = (role == 'corporate');
     if (isCorporate) {
@@ -131,6 +143,326 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
       authController.fetchMasterSettings();
       _loadVerifiedMobile();
       _checkGoogleSignIn();
+      if (isResubmission) {
+        _prefillFromProfile();
+      }
+    });
+  }
+
+  bool _isDocUrl(String? val) {
+    if (val == null) return false;
+    final s = val.trim().toLowerCase();
+    if (s.isEmpty) return false;
+    if (s.startsWith('http://') || s.startsWith('https://')) return true;
+    if (s.contains('/uploads/') || s.contains('/documents/') || s.contains('/files/') || s.contains('/temp/')) return true;
+    if (s.endsWith('.pdf') || s.endsWith('.jpg') || s.endsWith('.jpeg') || s.endsWith('.png') || s.endsWith('.webp')) return true;
+    return false;
+  }
+
+  Future<void> _prefillFromProfile() async {
+    final ProfileController profileController = Get.isRegistered<ProfileController>()
+        ? Get.find<ProfileController>()
+        : Get.put(ProfileController());
+
+    if (isResubmission || profileController.profileData.value == null) {
+      await profileController.fetchProfile(context, forceRefresh: true);
+    }
+
+    final p = profileController.profileData.value;
+    if (p == null || !mounted) return;
+
+    setState(() {
+      if (p.isRegisteredNonProfit != null && p.isRegisteredNonProfit!.isNotEmpty) {
+        selectedRegisteredType = p.isRegisteredNonProfit!;
+      } else if (p.isRegisteredCompany != null && p.isRegisteredCompany!.isNotEmpty) {
+        selectedRegisteredType = p.isRegisteredCompany!;
+      }
+
+      if (p.legalName != null && p.legalName!.isNotEmpty) {
+        legalNameController.text = p.legalName!;
+      } else if (p.organizationName != null && p.organizationName!.isNotEmpty) {
+        legalNameController.text = p.organizationName!;
+      }
+
+      if (p.registeredAddress != null && p.registeredAddress!.isNotEmpty) {
+        addressController.text = p.registeredAddress!;
+      }
+
+      // PAN Number
+      if (p.panNumber != null && p.panNumber!.isNotEmpty) {
+        panController.text = p.panNumber!;
+      } else {
+        final rawPan = p.toJson()['panNumber'] ?? p.toJson()['pan'];
+        if (rawPan != null && rawPan.toString().trim().isNotEmpty && !_isDocUrl(rawPan.toString())) {
+          panController.text = rawPan.toString().trim();
+        }
+      }
+
+      // TAN Number
+      if (p.tanNumber != null && p.tanNumber!.isNotEmpty) {
+        tanController.text = p.tanNumber!;
+      } else {
+        final rawTan = p.toJson()['tanNumber'] ?? p.toJson()['tan'];
+        if (rawTan != null && rawTan.toString().trim().isNotEmpty && !_isDocUrl(rawTan.toString())) {
+          tanController.text = rawTan.toString().trim();
+        }
+      }
+
+      if (p.gstNumber != null && p.gstNumber!.isNotEmpty) {
+        gstController.text = p.gstNumber!;
+      }
+
+      if (p.briefProfile != null && p.briefProfile!.isNotEmpty) {
+        briefProfileController.text = p.briefProfile!;
+      } else if (p.about != null && p.about!.isNotEmpty) {
+        briefProfileController.text = p.about!;
+      }
+
+      if (p.websiteUrl != null && p.websiteUrl!.isNotEmpty) {
+        websiteUrlController.text = p.websiteUrl!;
+      }
+
+      if (p.csrObligation != null && p.csrObligation!.isNotEmpty) {
+        csrObligationController.text = p.csrObligation!;
+      }
+
+      // Existing documents
+      if (p.addressCertificate != null && p.addressCertificate!.isNotEmpty) {
+        _existingAddressCertUrl = p.addressCertificate;
+      }
+      if (p.logo != null && p.logo!.isNotEmpty) {
+        _existingLogoUrl = p.logo;
+      } else if (p.profilePhoto != null && p.profilePhoto!.isNotEmpty) {
+        _existingLogoUrl = p.profilePhoto;
+      }
+
+      // PAN Document
+      if (p.panImage != null && p.panImage!.isNotEmpty) {
+        _existingPanDocUrl = p.panImage;
+      } else if (p.panDocument != null && p.panDocument!.isNotEmpty) {
+        _existingPanDocUrl = p.panDocument;
+      }
+      if (_existingPanDocUrl == null || _existingPanDocUrl!.isEmpty) {
+        final raw = p.toJson()['panDocument'] ?? p.toJson()['panDoc'] ?? p.toJson()['panImage'];
+        if (raw != null && raw.toString().trim().isNotEmpty) {
+          _existingPanDocUrl = raw.toString().trim();
+        } else {
+          final generic = p.toJson()['pan'];
+          if (generic != null && _isDocUrl(generic.toString().trim())) {
+            _existingPanDocUrl = generic.toString().trim();
+          }
+        }
+      }
+      if (_existingPanDocUrl == null || _existingPanDocUrl!.isEmpty) {
+        final args = Get.arguments;
+        if (args is Map) {
+          final argPan = args['panDocument'] ?? args['panImage'] ?? args['panDoc'];
+          if (argPan != null && argPan.toString().trim().isNotEmpty) {
+            _existingPanDocUrl = argPan.toString().trim();
+          }
+        }
+      }
+
+      // TAN Document
+      if (p.tanImage != null && p.tanImage!.isNotEmpty) {
+        _existingTanDocUrl = p.tanImage;
+      } else if (p.tanDocument != null && p.tanDocument!.isNotEmpty) {
+        _existingTanDocUrl = p.tanDocument;
+      }
+      if (_existingTanDocUrl == null || _existingTanDocUrl!.isEmpty) {
+        final raw = p.toJson()['tanDocument'] ?? p.toJson()['tanDoc'] ?? p.toJson()['tanImage'];
+        if (raw != null && raw.toString().trim().isNotEmpty) {
+          _existingTanDocUrl = raw.toString().trim();
+        } else {
+          final generic = p.toJson()['tan'];
+          if (generic != null && _isDocUrl(generic.toString().trim())) {
+            _existingTanDocUrl = generic.toString().trim();
+          }
+        }
+      }
+      if (_existingTanDocUrl == null || _existingTanDocUrl!.isEmpty) {
+        final args = Get.arguments;
+        if (args is Map) {
+          final argTan = args['tanDocument'] ?? args['tanImage'] ?? args['tanDoc'];
+          if (argTan != null && argTan.toString().trim().isNotEmpty) {
+            _existingTanDocUrl = argTan.toString().trim();
+          }
+        }
+      }
+
+      if (p.gstDocument != null && p.gstDocument!.isNotEmpty) {
+        _existingGstDocUrl = p.gstDocument;
+      }
+      if (p.authorityLetter != null && p.authorityLetter!.isNotEmpty) {
+        _existingAuthorityLetterUrl = p.authorityLetter;
+      }
+
+      // MOA / AOA / Trust Deed documents
+      void addMoaUrl(dynamic doc) {
+        if (doc == null) return;
+        if (doc is File) {
+          if (!_moaAoaFiles.contains(doc)) {
+            _moaAoaFiles.add(doc);
+          }
+          return;
+        }
+        if (doc is String) {
+          final s = doc.trim();
+          if (s.isEmpty) return;
+          if (s.startsWith('[') && s.endsWith(']')) {
+            try {
+              final decoded = jsonDecode(s);
+              if (decoded is List) {
+                for (var d in decoded) {
+                  addMoaUrl(d);
+                }
+                return;
+              }
+            } catch (_) {}
+          }
+          if (s.startsWith('{') && s.endsWith('}')) {
+            try {
+              final decoded = jsonDecode(s);
+              if (decoded is Map) {
+                addMoaUrl(decoded);
+                return;
+              }
+            } catch (_) {}
+          }
+          if (s.contains(',') && !s.startsWith('http')) {
+            for (var part in s.split(',')) {
+              addMoaUrl(part.trim());
+            }
+            return;
+          }
+          if (!_existingMoaAoaUrls.contains(s)) {
+            _existingMoaAoaUrls.add(s);
+          }
+        } else if (doc is Map) {
+          final url = doc['url'] ?? doc['file'] ?? doc['path'] ?? doc['document'] ?? doc['image'] ?? doc['docUrl'] ?? doc['link'] ?? doc['location'];
+          if (url != null && url.toString().trim().isNotEmpty) {
+            addMoaUrl(url.toString().trim());
+          }
+        } else if (doc is List) {
+          for (var item in doc) {
+            addMoaUrl(item);
+          }
+        }
+      }
+
+      _existingMoaAoaUrls.clear();
+      final moaCandidates = [
+        p.moaAoaDocuments,
+        p.toJson()['moaAoaDocs'],
+        p.toJson()['moa_aoa_docs'],
+        p.toJson()['moaAoaDocuments'],
+        p.toJson()['moaDocuments'],
+        p.toJson()['moaAoa'],
+        p.toJson()['moa'],
+        p.toJson()['trustDeedDocuments'],
+        p.toJson()['trustDeed'],
+        p.toJson()['societyByelaws'],
+        p.toJson()['byelaws'],
+        p.toJson()['moaDoc'],
+        p.toJson()['moaDocs'],
+      ];
+      for (var cand in moaCandidates) {
+        if (cand != null) addMoaUrl(cand);
+      }
+      final args = Get.arguments;
+      if (args is Map) {
+        if (args['moaAoaDocs'] != null) addMoaUrl(args['moaAoaDocs']);
+        if (args['moa_aoa_docs'] != null) addMoaUrl(args['moa_aoa_docs']);
+        if (args['moaAoaDocuments'] != null) addMoaUrl(args['moaAoaDocuments']);
+        if (args['moaDocuments'] != null) addMoaUrl(args['moaDocuments']);
+        if (args['trustDeedDocuments'] != null) addMoaUrl(args['trustDeedDocuments']);
+        if (args['moa'] != null) addMoaUrl(args['moa']);
+      }
+
+      // Corporate Officials
+      if (isCorporate) {
+        if (p.directorsKeyManagement != null && p.directorsKeyManagement is List) {
+          final list = p.directorsKeyManagement as List;
+          if (list.isNotEmpty) {
+            officials.clear();
+            for (var item in list) {
+              if (item is Map) {
+                final off = OfficialDetail();
+                off.nameController.text = item['name']?.toString() ?? '';
+                off.designationController.text = item['designation']?.toString() ?? '';
+                off.emailController.text = item['email']?.toString() ?? '';
+                off.panController.text = item['pan']?.toString() ?? '';
+                off.aadharController.text = item['aadharId']?.toString() ?? '';
+                off.linkedInController.text = item['linkedInUrl']?.toString() ?? item['linkedIn']?.toString() ?? '';
+                officials.add(off);
+              }
+            }
+          }
+        }
+      }
+
+      // Form Filler details (shared for both Corporate and NGO)
+      dynamic fData = p.formFillerDetails;
+      if (fData is String && fData.trim().startsWith('{')) {
+        try {
+          fData = jsonDecode(fData);
+        } catch (_) {}
+      }
+      Map<String, dynamic>? fMap = fData is Map ? Map<String, dynamic>.from(fData) : null;
+
+      final fName = fMap?['name']?.toString() ?? p.authorizedPerson ?? p.name;
+      if (fName != null && fName.isNotEmpty) fillerNameController.text = fName;
+
+      final fDesig = fMap?['designationRole']?.toString() ?? fMap?['designation']?.toString() ?? p.designation;
+      if (fDesig != null && fDesig.isNotEmpty) fillerDesignationController.text = fDesig;
+
+      final fPhone = fMap?['phone']?.toString() ?? p.phone;
+      if (fPhone != null && fPhone.isNotEmpty) fillerPhoneController.text = _extractTenDigitPhone(fPhone);
+
+      final fEmail = fMap?['email']?.toString() ?? p.email;
+      if (fEmail != null && fEmail.isNotEmpty) fillerEmailController.text = fEmail;
+
+      final fPan = fMap?['pan']?.toString() ??
+          fMap?['panNumber']?.toString() ??
+          fMap?['panNo']?.toString() ??
+          fMap?['fillerPan']?.toString() ??
+          p.fillerPan ??
+          p.toJson()['fillerPan']?.toString();
+      if (fPan != null && fPan.isNotEmpty) fillerPanController.text = fPan;
+
+      final fAadhar = fMap?['aadharId']?.toString() ??
+          fMap?['aadhar']?.toString() ??
+          fMap?['aadharNumber']?.toString() ??
+          fMap?['aadharNo']?.toString() ??
+          fMap?['fillerAadhar']?.toString() ??
+          p.fillerAadhar ??
+          p.toJson()['fillerAadhar']?.toString();
+      if (fAadhar != null && fAadhar.isNotEmpty) fillerAadharController.text = fAadhar;
+
+      final fAuth = fMap?['authorityLetter']?.toString() ??
+          fMap?['authorityLetterDoc']?.toString() ??
+          fMap?['authorityLetterImage']?.toString() ??
+          fMap?['boardResolution']?.toString() ??
+          fMap?['authorityDocument']?.toString() ??
+          fMap?['letterOfAuthority']?.toString() ??
+          p.authorityLetter ??
+          p.toJson()['authorityLetter']?.toString() ??
+          p.toJson()['authorityLetterDoc']?.toString() ??
+          p.toJson()['boardResolution']?.toString() ??
+          p.toJson()['authorityDocument']?.toString();
+      if (fAuth != null && fAuth.isNotEmpty && !fAuth.startsWith('File: ')) {
+        _existingAuthorityLetterUrl = fAuth;
+      }
+      if (args is Map) {
+        if (args['authorityLetter'] is File) {
+          _authorityLetterImage = args['authorityLetter'] as File;
+        } else {
+          final argAuth = args['authorityLetter'] ?? args['boardResolution'] ?? args['authorityLetterDoc'];
+          if (argAuth != null && argAuth.toString().isNotEmpty && !argAuth.toString().startsWith('File: ') && _existingAuthorityLetterUrl == null) {
+            _existingAuthorityLetterUrl = argAuth.toString();
+          }
+        }
+      }
     });
   }
 
@@ -426,9 +758,14 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                                           image: FileImage(_logoImage!),
                                           fit: BoxFit.cover,
                                         )
-                                      : null,
+                                      : (_existingLogoUrl != null && _existingLogoUrl!.isNotEmpty
+                                          ? DecorationImage(
+                                              image: NetworkImage(_existingLogoUrl!),
+                                              fit: BoxFit.cover,
+                                            )
+                                          : null),
                                 ),
-                                child: _logoImage == null
+                                child: (_logoImage == null && (_existingLogoUrl == null || _existingLogoUrl!.isEmpty))
                                     ? Icon(Icons.add_photo_alternate_outlined, size: 40, color: Colors.grey.shade400)
                                     : null,
                               ),
@@ -480,12 +817,17 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                               border: Border.all(color: AppTheme.fieldBorderColor, width: 1.5),
                               image: _logoImage != null
                                   ? DecorationImage(
-                                image: FileImage(_logoImage!),
-                                fit: BoxFit.cover,
-                              )
-                                  : null,
+                                      image: FileImage(_logoImage!),
+                                      fit: BoxFit.cover,
+                                    )
+                                  : (_existingLogoUrl != null && _existingLogoUrl!.isNotEmpty
+                                      ? DecorationImage(
+                                          image: NetworkImage(_existingLogoUrl!),
+                                          fit: BoxFit.cover,
+                                        )
+                                      : null),
                             ),
-                            child: _logoImage == null
+                            child: (_logoImage == null && (_existingLogoUrl == null || _existingLogoUrl!.isEmpty))
                                 ? Icon(Icons.add_photo_alternate_outlined, size: 40, color: Colors.grey.shade400)
                                 : null,
                           ),
@@ -598,10 +940,14 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                 _buildFileUploadBox(
                   label: isCorporate ? 'Upload Registration Document' : 'Upload Registration Certificate',
                   file: _addressCertificate,
+                  existingUrl: _existingAddressCertUrl,
                   onTap: () => _pickDocumentOrImage(
                     onFilePicked: (f) => setState(() => _addressCertificate = f),
                   ),
-                  onRemove: () => setState(() => _addressCertificate = null),
+                  onRemove: () => setState(() {
+                    _addressCertificate = null;
+                    _existingAddressCertUrl = null;
+                  }),
                 ),
                 const SizedBox(height: 20),
 
@@ -619,6 +965,7 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                 _buildMultiDocumentUploadBox(
                   label: 'Upload Documents',
                   files: _moaAoaFiles,
+                  existingUrls: _existingMoaAoaUrls,
                   onAddTap: () => _pickMultipleDocuments((files) {
                     setState(() {
                       _moaAoaFiles.addAll(files);
@@ -627,6 +974,11 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                   onRemoveTap: (index) {
                     setState(() {
                       _moaAoaFiles.removeAt(index);
+                    });
+                  },
+                  onRemoveExistingTap: (index) {
+                    setState(() {
+                      _existingMoaAoaUrls.removeAt(index);
                     });
                   },
                 ),
@@ -662,10 +1014,14 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                 _buildFileUploadBox(
                   label: 'Upload PAN Document',
                   file: _panDoc,
+                  existingUrl: _existingPanDocUrl,
                   onTap: () => _pickDocumentOrImage(
                     onFilePicked: (f) => setState(() => _panDoc = f),
                   ),
-                  onRemove: () => setState(() => _panDoc = null),
+                  onRemove: () => setState(() {
+                    _panDoc = null;
+                    _existingPanDocUrl = null;
+                  }),
                 ),
                 const SizedBox(height: 20),
 
@@ -698,10 +1054,14 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                 _buildFileUploadBox(
                   label: 'Upload TAN Document',
                   file: _tanDoc,
+                  existingUrl: _existingTanDocUrl,
                   onTap: () => _pickDocumentOrImage(
                     onFilePicked: (f) => setState(() => _tanDoc = f),
                   ),
-                  onRemove: () => setState(() => _tanDoc = null),
+                  onRemove: () => setState(() {
+                    _tanDoc = null;
+                    _existingTanDocUrl = null;
+                  }),
                 ),
                 const SizedBox(height: 20),
 
@@ -735,10 +1095,14 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                   _buildFileUploadBox(
                     label: 'Upload GST Document',
                     file: _gstDoc,
+                    existingUrl: _existingGstDocUrl,
                     onTap: () => _pickDocumentOrImage(
                       onFilePicked: (f) => setState(() => _gstDoc = f),
                     ),
-                    onRemove: () => setState(() => _gstDoc = null),
+                    onRemove: () => setState(() {
+                      _gstDoc = null;
+                      _existingGstDocUrl = null;
+                    }),
                   ),
                   const SizedBox(height: 20),
                 ],
@@ -847,23 +1211,73 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                         // c) Phone Number
                         Text("c) Phone Number", style: AppFonts.smallText.copyWith(color: AppTheme.textGrey500)),
                         const SizedBox(height: 4),
-                        CommonTextField(
-                          controller: fillerPhoneController,
-                          readOnly: !isGoogleSignIn,
-                          hintText: "Enter Phone Number",
-                          keyboardType: TextInputType.phone,
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(10),
-                            FilteringTextInputFormatter.digitsOnly,
+                        Row(
+                          children: [
+                            GestureDetector(
+                              onTap: isGoogleSignIn
+                                  ? () {
+                                      showCountryPicker(
+                                        context: context,
+                                        showPhoneCode: true,
+                                        onSelect: (Country country) {
+                                          setState(() {
+                                            _fillerCountry = country;
+                                          });
+                                        },
+                                      );
+                                    }
+                                  : null,
+                              child: Container(
+                                height: 48,
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
+                                decoration: BoxDecoration(
+                                  color: isGoogleSignIn ? Colors.white : const Color(0xFFF1F5F9),
+                                  border: Border.all(color: AppTheme.fieldBorderColor),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(_fillerCountry.flagEmoji, style: const TextStyle(fontSize: 18)),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      "+${_fillerCountry.phoneCode}",
+                                      style: AppFonts.semiBoldText.copyWith(
+                                        fontSize: 13,
+                                        color: isGoogleSignIn ? AppTheme.blackColor : AppTheme.textGrey400,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 2),
+                                    if (isGoogleSignIn)
+                                      Icon(Icons.arrow_drop_down, color: AppTheme.textGrey400)
+                                    else
+                                      Icon(Icons.lock_outline, size: 13, color: AppTheme.textGrey400),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: CommonTextField(
+                                controller: fillerPhoneController,
+                                readOnly: !isGoogleSignIn,
+                                hintText: "Enter Phone Number",
+                                keyboardType: TextInputType.phone,
+                                inputFormatters: [
+                                  LengthLimitingTextInputFormatter(10),
+                                  FilteringTextInputFormatter.digitsOnly,
+                                ],
+                                useBorder: true,
+                                borderColor: AppTheme.fieldBorderColor,
+                                borderRadius: 8,
+                                validator: (val) {
+                                  if (val == null || val.trim().isEmpty) return 'Please enter phone number';
+                                  if (val.trim().length != 10) return 'Phone number must be 10 digits';
+                                  return null;
+                                },
+                              ),
+                            ),
                           ],
-                          useBorder: true,
-                          borderColor: AppTheme.fieldBorderColor,
-                          borderRadius: 8,
-                          validator: (val) {
-                            if (val == null || val.trim().isEmpty) return 'Please enter phone number';
-                            if (val.trim().length != 10) return 'Phone number must be 10 digits';
-                            return null;
-                          },
                         ),
                         const SizedBox(height: 12),
 
@@ -928,10 +1342,14 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                         _buildFileUploadBox(
                           label: 'Upload Authority Letter / Board Resolution',
                           file: _authorityLetterImage,
+                          existingUrl: _existingAuthorityLetterUrl,
                           onTap: () => _pickDocumentOrImage(
                             onFilePicked: (f) => setState(() => _authorityLetterImage = f),
                           ),
-                          onRemove: () => setState(() => _authorityLetterImage = null),
+                          onRemove: () => setState(() {
+                            _authorityLetterImage = null;
+                            _existingAuthorityLetterUrl = null;
+                          }),
                         ),
                       ],
                     ),
@@ -1011,27 +1429,27 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                       }
 
                       if (isCorporate) {
-                        if (_addressCertificate == null) {
+                        if (_addressCertificate == null && (_existingAddressCertUrl == null || _existingAddressCertUrl!.isEmpty)) {
                           showSnackBar("Please upload Registration Document", false);
                           return;
                         }
-                        if (_logoImage == null) {
+                        if (_logoImage == null && (_existingLogoUrl == null || _existingLogoUrl!.isEmpty)) {
                           showSnackBar("Please upload Logo of your Organization", false);
                           return;
                         }
-                        if (_moaAoaFiles.isEmpty) {
+                        if (_moaAoaFiles.isEmpty && _existingMoaAoaUrls.isEmpty) {
                           showSnackBar("Please upload MOA & AOA / LLP Agreement / Partnership Deed", false);
                           return;
                         }
-                        if (_panDoc == null) {
+                        if (_panDoc == null && (_existingPanDocUrl == null || _existingPanDocUrl!.isEmpty)) {
                           showSnackBar("Please upload PAN document", false);
                           return;
                         }
-                        if (_tanDoc == null) {
+                        if (_tanDoc == null && (_existingTanDocUrl == null || _existingTanDocUrl!.isEmpty)) {
                           showSnackBar("Please upload TAN document", false);
                           return;
                         }
-                        if (_gstDoc == null) {
+                        if (_gstDoc == null && (_existingGstDocUrl == null || _existingGstDocUrl!.isEmpty)) {
                           showSnackBar("Please upload GST document", false);
                           return;
                         }
@@ -1039,14 +1457,14 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                           showSnackBar("Please add at least one Director / Partner / Official", false);
                           return;
                         }
-                        if (_authorityLetterImage == null) {
+                        if (_authorityLetterImage == null && (_existingAuthorityLetterUrl == null || _existingAuthorityLetterUrl!.isEmpty)) {
                           showSnackBar("Please upload Authority Letter / Board Resolution", false);
                           return;
                         }
 
                         final emailToVerify = fillerEmailController.text.trim();
                         final AuthController authCtrl = Get.put(AuthController());
-                        if (emailToVerify.isNotEmpty) {
+                        if (emailToVerify.isNotEmpty && !isResubmission) {
                           bool isAvailable = await authCtrl.checkEmailAvailability(context, emailToVerify);
                           if (!isAvailable) {
                             return;
@@ -1055,9 +1473,12 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
 
                         final List<Map<String, dynamic>> officialsList = officials.map((o) => o.toJson()).toList();
 
+                        final combinedMoa = [..._existingMoaAoaUrls, ..._moaAoaFiles];
                         Get.toNamed(
                           MyRouters.ngoDocumentsVerificationScreen,
                           arguments: {
+                            'isResubmission': isResubmission,
+                            'isEdit': isResubmission,
                             'role': role,
                             'isGoogleSignIn': isGoogleSignIn,
                             'googleEmail': isGoogleSignIn ? (googleEmail.isNotEmpty ? googleEmail : fillerEmailController.text.trim()) : null,
@@ -1066,17 +1487,25 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                             'legalName': legalNameController.text.trim(),
                             'organizationName': legalNameController.text.trim(),
                             'registeredAddress': addressController.text.trim(),
-                            'registrationCertificate': _addressCertificate,
-                            'addressCertificate': _addressCertificate,
-                            'logo': _logoImage,
-                            'profilePhoto': _logoImage,
-                            'moaAoaDocuments': _moaAoaFiles,
+                            'registrationCertificate': _addressCertificate ?? _existingAddressCertUrl,
+                            'addressCertificate': _addressCertificate ?? _existingAddressCertUrl,
+                            'logo': _logoImage ?? _existingLogoUrl,
+                            'profilePhoto': _logoImage ?? _existingLogoUrl,
+                            'moaAoaDocs': combinedMoa,
+                            'moa_aoa_docs': combinedMoa,
+                            'moaAoaDocuments': combinedMoa,
+                            'moaDocuments': combinedMoa,
+                            'trustDeedDocuments': combinedMoa,
                             'panNumber': panController.text.trim(),
-                            'panDocument': _panDoc,
+                            'panDocument': _panDoc ?? _existingPanDocUrl,
+                            'panImage': _panDoc ?? _existingPanDocUrl,
+                            'panDoc': _panDoc ?? _existingPanDocUrl,
                             'tanNumber': tanController.text.trim(),
-                            'tanDocument': _tanDoc,
+                            'tanDocument': _tanDoc ?? _existingTanDocUrl,
+                            'tanImage': _tanDoc ?? _existingTanDocUrl,
+                            'tanDoc': _tanDoc ?? _existingTanDocUrl,
                             'gstNumber': gstController.text.trim(),
-                            'gstDocument': _gstDoc,
+                            'gstDocument': _gstDoc ?? _existingGstDocUrl,
                             'briefProfile': briefProfileController.text.trim(),
                             'directorsKeyManagement': officialsList,
                             'formFiller': {
@@ -1085,40 +1514,56 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                               'phone': fillerPhoneController.text.trim(),
                               'email': fillerEmailController.text.trim(),
                               'pan': fillerPanController.text.trim(),
+                              'panNumber': fillerPanController.text.trim(),
                               'aadharId': fillerAadharController.text.trim(),
-                              'authorityLetter': _authorityLetterImage,
+                              'authorityLetter': _authorityLetterImage ?? _existingAuthorityLetterUrl,
+                            },
+                            'formFillerDetails': {
+                              'name': fillerNameController.text.trim(),
+                              'designationRole': fillerDesignationController.text.trim(),
+                              'phone': fillerPhoneController.text.trim(),
+                              'email': fillerEmailController.text.trim(),
+                              'pan': fillerPanController.text.trim(),
+                              'panNumber': fillerPanController.text.trim(),
+                              'aadharId': fillerAadharController.text.trim(),
+                              'authorityLetter': _authorityLetterImage ?? _existingAuthorityLetterUrl,
                             },
                             'authorizedPerson': fillerNameController.text.trim(),
                             'phone': fillerPhoneController.text.trim(),
                             'email': fillerEmailController.text.trim(),
                             'designation': fillerDesignationController.text.trim(),
-                            'authorityLetter': _authorityLetterImage,
+                            'authorityLetter': _authorityLetterImage ?? _existingAuthorityLetterUrl,
+                            'fillerPan': fillerPanController.text.trim(),
+                            'fillerAadhar': fillerAadharController.text.trim(),
                             'websiteUrl': websiteUrlController.text.trim(),
                             'csrObligation': csrObligationController.text.trim(),
                           },
                         );
                       } else {
                         // NGO flow validation & navigation
-                        if (_addressCertificate == null) {
+                        if (_addressCertificate == null && (_existingAddressCertUrl == null || _existingAddressCertUrl!.isEmpty)) {
                           showSnackBar("Please upload Registration Certificate for registered address", false);
                           return;
                         }
-                        if (_moaAoaFiles.isEmpty) {
+                        if (_moaAoaFiles.isEmpty && _existingMoaAoaUrls.isEmpty) {
                           showSnackBar("Please upload MOA & AOA / Trust Deed / Society Bye-laws", false);
                           return;
                         }
-                        if (_panDoc == null) {
+                        if (_panDoc == null && (_existingPanDocUrl == null || _existingPanDocUrl!.isEmpty)) {
                           showSnackBar("Please upload PAN document", false);
                           return;
                         }
-                        if (_tanDoc == null) {
+                        if (_tanDoc == null && (_existingTanDocUrl == null || _existingTanDocUrl!.isEmpty)) {
                           showSnackBar("Please upload TAN document", false);
                           return;
                         }
 
+                        final combinedMoa = [..._existingMoaAoaUrls, ..._moaAoaFiles];
                         Get.toNamed(
                           MyRouters.ngoDocumentsVerificationScreen,
                           arguments: {
+                            'isResubmission': isResubmission,
+                            'isEdit': isResubmission,
                             'role': role,
                             'isGoogleSignIn': isGoogleSignIn,
                             'googleEmail': isGoogleSignIn ? (googleEmail.isNotEmpty ? googleEmail : null) : null,
@@ -1130,16 +1575,51 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                             'legalName': legalNameController.text.trim(),
                             'organizationName': legalNameController.text.trim(),
                             'registeredAddress': addressController.text.trim(),
-                            'registrationCertificate': _addressCertificate,
-                            'addressCertificate': _addressCertificate,
-                            'logo': _logoImage,
-                            'profilePhoto': _logoImage,
-                            'moaAoaDocuments': _moaAoaFiles,
+                            'registrationCertificate': _addressCertificate ?? _existingAddressCertUrl,
+                            'addressCertificate': _addressCertificate ?? _existingAddressCertUrl,
+                            'logo': _logoImage ?? _existingLogoUrl,
+                            'profilePhoto': _logoImage ?? _existingLogoUrl,
+                            'moaAoaDocs': combinedMoa,
+                            'moa_aoa_docs': combinedMoa,
+                            'moaAoaDocuments': combinedMoa,
+                            'moaDocuments': combinedMoa,
+                            'trustDeedDocuments': combinedMoa,
                             'panNumber': panController.text.trim(),
-                            'panDocument': _panDoc,
+                            'panDocument': _panDoc ?? _existingPanDocUrl,
+                            'panImage': _panDoc ?? _existingPanDocUrl,
+                            'panDoc': _panDoc ?? _existingPanDocUrl,
                             'tanNumber': tanController.text.trim(),
-                            'tanDocument': _tanDoc,
+                            'tanDocument': _tanDoc ?? _existingTanDocUrl,
+                            'tanImage': _tanDoc ?? _existingTanDocUrl,
+                            'tanDoc': _tanDoc ?? _existingTanDocUrl,
                             'briefProfile': briefProfileController.text.trim(),
+                            'formFiller': {
+                              'name': fillerNameController.text.trim(),
+                              'designationRole': fillerDesignationController.text.trim(),
+                              'phone': fillerPhoneController.text.trim(),
+                              'email': fillerEmailController.text.trim(),
+                              'pan': fillerPanController.text.trim(),
+                              'panNumber': fillerPanController.text.trim(),
+                              'aadharId': fillerAadharController.text.trim(),
+                              'authorityLetter': _authorityLetterImage ?? _existingAuthorityLetterUrl,
+                            },
+                            'formFillerDetails': {
+                              'name': fillerNameController.text.trim(),
+                              'designationRole': fillerDesignationController.text.trim(),
+                              'phone': fillerPhoneController.text.trim(),
+                              'email': fillerEmailController.text.trim(),
+                              'pan': fillerPanController.text.trim(),
+                              'panNumber': fillerPanController.text.trim(),
+                              'aadharId': fillerAadharController.text.trim(),
+                              'authorityLetter': _authorityLetterImage ?? _existingAuthorityLetterUrl,
+                            },
+                            'authorizedPerson': fillerNameController.text.trim(),
+                            'designation': fillerDesignationController.text.trim(),
+                            'fillerPhone': fillerPhoneController.text.trim(),
+                            'fillerEmail': fillerEmailController.text.trim(),
+                            'fillerPan': fillerPanController.text.trim(),
+                            'fillerAadhar': fillerAadharController.text.trim(),
+                            'authorityLetter': _authorityLetterImage ?? _existingAuthorityLetterUrl,
                           },
                         );
                       }
@@ -1353,10 +1833,15 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
     required String label,
     required VoidCallback onTap,
     File? file,
+    String? existingUrl,
     VoidCallback? onRemove,
   }) {
-    bool hasFile = file != null;
-    String fileName = hasFile ? file.path.split('/').last : '';
+    bool hasLocal = file != null;
+    bool hasExisting = existingUrl != null && existingUrl.isNotEmpty;
+    bool hasFile = hasLocal || hasExisting;
+    String fileName = hasLocal
+        ? file.path.split('/').last
+        : (hasExisting ? existingUrl.split('/').last.split('?').first : '');
     return Container(
       margin: const EdgeInsets.only(top: 8),
       child: GestureDetector(
@@ -1399,7 +1884,9 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        hasFile ? "File selected • Tap to change" : "(PDF, JPG, PNG)",
+                        hasFile
+                            ? (hasLocal ? "File selected • Tap to change" : "Saved document • Tap to replace")
+                            : "(PDF, JPG, PNG)",
                         style: AppFonts.regularText.copyWith(fontSize: 11, color: Colors.grey.shade600),
                       ),
                     ],
@@ -1421,12 +1908,47 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
   Widget _buildMultiDocumentUploadBox({
     required String label,
     required List<File> files,
+    List<String> existingUrls = const [],
     required VoidCallback onAddTap,
     required Function(int) onRemoveTap,
+    Function(int)? onRemoveExistingTap,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (existingUrls.isNotEmpty)
+          ...List.generate(existingUrls.length, (index) {
+            final url = existingUrls[index];
+            final name = url.split('/').last.split('?').first;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: Colors.green.withValues(alpha: 0.04),
+                border: Border.all(color: Colors.green.shade300),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.description_outlined, color: Colors.green, size: 22),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      name.isNotEmpty ? name : "Saved Document ${index + 1}",
+                      style: AppFonts.mediumText.copyWith(fontSize: 12, color: Colors.black87),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                  if (onRemoveExistingTap != null)
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, size: 20, color: Colors.red),
+                      onPressed: () => onRemoveExistingTap(index),
+                    ),
+                ],
+              ),
+            );
+          }),
         if (files.isNotEmpty)
           ...List.generate(files.length, (index) {
             final f = files[index];
@@ -1482,7 +2004,7 @@ class _NgoProfileSetupScreenState extends State<NgoProfileSetupScreen> {
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
-                      files.isEmpty ? label : "Add Another Document",
+                      (files.isEmpty && existingUrls.isEmpty) ? label : "Add Another Document",
                       style: AppFonts.mediumText.copyWith(
                         fontSize: 13,
                         color: AppTheme.primaryDeepBlue,

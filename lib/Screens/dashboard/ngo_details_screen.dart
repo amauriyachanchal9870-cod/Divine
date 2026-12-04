@@ -1680,6 +1680,9 @@ class _NgoDetailsScreenState extends State<NgoDetailsScreen> {
                           children: [
                             Text(
                               accNo,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              softWrap: true,
                               style: GoogleFonts.robotoMono(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF1E293B)),
                             ),
                             const SizedBox(width: 6),

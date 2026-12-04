@@ -432,6 +432,31 @@ class AppString extends GetxController{
   static String noResponseFromServer = "noResponseFromServer";
   static String errorPrefix = "errorPrefix";
   static String markAllAsRead = "markAllAsRead";
+
+  // Banner Support & My Banner Request
+  static String bannerPromotion = "bannerPromotion";
+  static String bannerSupport = "bannerSupport";
+  static String myBannerRequest = "myBannerRequest";
+  static String myBannerRequests = "myBannerRequests";
+  static String myBannerSupports = "myBannerSupports";
+  static String mySupports = "mySupports";
+  static String chooseSupportOption = "chooseSupportOption";
+  static String proceedToSupport = "proceedToSupport";
+  static String supportSummary = "supportSummary";
+  static String proceedToPayment = "proceedToPayment";
+  static String paymentSuccess = "paymentSuccess";
+  static String supportSuccessful = "supportSuccessful";
+  static String createBannerRequest = "createBannerRequest";
+  static String viewMySupports = "viewMySupports";
+  static String addAnotherSupport = "addAnotherSupport";
+  static String createNewBannerRequest = "createNewBannerRequest";
+  static String selectCampaign = "selectCampaign";
+  static String selectBannerLocation = "selectBannerLocation";
+  static String submitForApproval = "submitForApproval";
+  static String selectAction = "selectAction";
+  static String requestSubmitted = "requestSubmitted";
+  static String bannerRequestSubmitted = "bannerRequestSubmitted";
+  static String viewMyRequests = "viewMyRequests";
 }
 
 class AppTranslations extends Translations {
@@ -887,6 +912,29 @@ class AppTranslations extends Translations {
       'noResponseFromServer': 'No response from server.',
       'errorPrefix': 'Error: @error',
       'markAllAsRead': 'Mark all as read',
+      'bannerPromotion': 'Banner & Promotion',
+      'bannerSupport': 'Banner Support',
+      'myBannerRequest': 'My Banner Request',
+      'myBannerRequests': 'My Banner Requests',
+      'myBannerSupports': 'My Banner Supports',
+      'mySupports': 'My Supports',
+      'chooseSupportOption': 'Choose a Support Option',
+      'proceedToSupport': 'Proceed to Support',
+      'supportSummary': 'Support Summary',
+      'proceedToPayment': 'Proceed to Payment',
+      'paymentSuccess': 'Payment Success',
+      'supportSuccessful': 'Support Successful!',
+      'createBannerRequest': 'Create Banner Request',
+      'viewMySupports': 'View My Supports',
+      'addAnotherSupport': 'Add Another Support',
+      'createNewBannerRequest': 'Create New Banner Request',
+      'selectCampaign': 'Select Campaign',
+      'selectBannerLocation': 'Select Banner Location',
+      'submitForApproval': 'Submit for Approval',
+      'selectAction': 'Select',
+      'requestSubmitted': 'Request Submitted',
+      'bannerRequestSubmitted': 'Banner Request Submitted!',
+      'viewMyRequests': 'View My Requests',
     },
     'es': {
       'onBoardingText': 'Jorem ipsum dolor sit amet, conse (ES)',
