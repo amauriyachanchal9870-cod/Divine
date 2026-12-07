@@ -25,7 +25,7 @@ class ScreenBannerModel {
     List<BannerItem> parseBannerList(dynamic val) {
       if (val is List) {
         return val
-            .where((e) => e != null)
+            .whereType<Map>()
             .map((e) => BannerItem.fromJson(Map<String, dynamic>.from(e)))
             .toList();
       }
@@ -36,6 +36,10 @@ class ScreenBannerModel {
     dynamic rawBottom = json['bottom'];
     if ((rawTop == null || (rawTop is List && rawTop.isEmpty)) && json['data'] is Map) {
       rawTop = json['data']['top'];
+    }
+    if ((rawTop == null || (rawTop is List && rawTop.isEmpty))) {
+      rawTop = json['banners'] ??
+          (json['data'] is Map ? json['data']['banners'] : null);
     }
     if ((rawBottom == null || (rawBottom is List && rawBottom.isEmpty)) && json['data'] is Map) {
       rawBottom = json['data']['bottom'];
@@ -51,8 +55,18 @@ class ScreenBannerModel {
         ? BannerItem.fromJson(Map<String, dynamic>.from(json['bottomBanner']))
         : null;
 
-    if (topList.isEmpty && tBanner != null) {
-      topList.add(tBanner);
+    if (tBanner != null) {
+      final tMedia = tBanner.effectiveMediaUrl;
+      final tId = (tBanner.id ?? tBanner.bannerId ?? '').trim();
+      final alreadyIncluded = topList.any((item) {
+        final iId = (item.id ?? item.bannerId ?? '').trim();
+        if (tId.isNotEmpty && iId.isNotEmpty && tId == iId) return true;
+        if (tMedia.isNotEmpty && item.effectiveMediaUrl == tMedia) return true;
+        return false;
+      });
+      if (!alreadyIncluded) {
+        topList.insert(0, tBanner);
+      }
     }
     if (bottomList.isEmpty && bBanner != null) {
       bottomList.add(bBanner);
@@ -123,6 +137,17 @@ class BannerItem {
     this.placement,
   });
 
+  static String? _firstNonEmpty(List<dynamic> values) {
+    for (final raw in values) {
+      if (raw == null) continue;
+      final text = raw.toString().trim();
+      if (text.isNotEmpty && text.toLowerCase() != 'null') {
+        return text;
+      }
+    }
+    return null;
+  }
+
   factory BannerItem.fromJson(Map<String, dynamic> json) {
     return BannerItem(
       id: (json['_id'] ?? json['id'])?.toString(),
@@ -135,8 +160,13 @@ class BannerItem {
       mediaUrl: json['mediaUrl']?.toString(),
       imageUrl: json['imageUrl']?.toString(),
       videoUrl: json['videoUrl']?.toString(),
-      targetRoute: json['targetRoute']?.toString(),
-      linkUrl: json['linkUrl']?.toString(),
+      targetRoute: _firstNonEmpty([json['targetRoute']]),
+      linkUrl: _firstNonEmpty([
+        json['linkUrl'],
+        json['redirectLink'],
+        json['destinationUrl'],
+        json['targetUrl'],
+      ]),
       status: json['status']?.toString(),
       subscriptionPlan: json['subscriptionPlan']?.toString(),
       isSubscriptionActive: json['isSubscriptionActive'] == true || json['isSubscriptionActive'] == 'true',
@@ -173,8 +203,14 @@ class BannerItem {
   }
 
   String get effectiveTarget {
-    if (targetRoute != null && targetRoute!.trim().isNotEmpty) return targetRoute!.trim();
-    if (linkUrl != null && linkUrl!.trim().isNotEmpty) return linkUrl!.trim();
+    final link = (linkUrl ?? '').trim();
+    final route = (targetRoute ?? '').trim();
+    final lowerLink = link.toLowerCase();
+    if (lowerLink.startsWith('http://') || lowerLink.startsWith('https://')) {
+      return link;
+    }
+    if (route.isNotEmpty) return route;
+    if (link.isNotEmpty) return link;
     return '';
   }
 

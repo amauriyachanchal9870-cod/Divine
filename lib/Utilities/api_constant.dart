@@ -19,6 +19,13 @@ class ApiUrls{
   static const String homeUrl = "$apiBaseUrl/home";
   static String bannersUrl(String screen) => "$apiBaseUrl/banners?screen=$screen";
   static const String bannerSupportPlansUrl = "$apiBaseUrl/banner-support/plans";
+  static String bannerSupportSummaryUrl(String planId) =>
+      "$apiBaseUrl/banner-support/summary?planId=${Uri.encodeQueryComponent(planId)}";
+  static const String purchaseBannerSupportUrl = "$apiBaseUrl/banner-support/purchase";
+  static String myBannerSupportsUrl(String status) => "$apiBaseUrl/banner-support/my-supports?status=$status";
+  static String myBannerRequestsUrl(String status) => "$apiBaseUrl/banner-support/requests?status=$status";
+  static const String createBannerRequestUrl = "$apiBaseUrl/banner-support/requests";
+  static const String bannerLocationsUrl = "$apiBaseUrl/banner-support/locations";
   static const String notificationsUrl = "$apiBaseUrl/donor/notifications";
   static const String readNotificationsUrl = "$apiBaseUrl/donor/notifications/read";
   static const String recentSearchesUrl = "$apiBaseUrl/donor/recent-searches";

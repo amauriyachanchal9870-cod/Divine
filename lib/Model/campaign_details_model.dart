@@ -131,17 +131,26 @@ class CampaignDetailsData {
         ? (activeVal == true || activeVal.toString().toLowerCase() == 'true')
         : (json['status']?.toString().toLowerCase() != 'inactive');
 
+    String? extractEntityId(dynamic val) {
+      if (val == null) return null;
+      if (val is Map) {
+        return (val['_id'] ?? val['id'])?.toString().trim();
+      }
+      final str = val.toString().trim();
+      return str.isEmpty ? null : str;
+    }
+
     return CampaignDetailsData(
-      sId: json['_id'],
-      campaignId: json['campaignId'],
-      title: json['title'],
+      sId: json['_id']?.toString(),
+      campaignId: json['campaignId']?.toString(),
+      title: json['title']?.toString(),
       user: json['user'] is Map
           ? (json['user']['name'] ?? json['user']['userName'] ?? json['user']['_id']?.toString())
           : json['user']?.toString(),
-      userId: (json['userId'] ??
-          (json['user'] is Map
-              ? json['user']['_id']
-              : (json['user'] is String ? json['user'] : null)))?.toString(),
+      userId: extractEntityId(json['userId']) ??
+          extractEntityId(json['user']) ??
+          extractEntityId(json['ngoId']) ??
+          extractEntityId(json['createdBy']),
       category: json['category'],
       imageUrl: json['imageUrl'],
       fundraiserImage: json['fundraiserImage'] ?? json['fundraiser_image'] ?? json['fundraiserPhoto'] ?? json['userImage'] ?? json['userProfile']?['profilePhoto'],

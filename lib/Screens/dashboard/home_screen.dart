@@ -10,10 +10,12 @@ import '../../Controller/notification_controller.dart';
 import '../../Controller/banner_controller.dart';
 import '../../Widget/banner_slider_widget.dart';
 import '../../Model/home_model.dart';
+import '../../Model/screen_banner_model.dart';
 import '../../Utilities/app_theme.dart';
 import '../../Utilities/app_string.dart';
 import '../../Utilities/app_fonts.dart';
 import '../../Utilities/app_assets.dart';
+import '../../Utilities/banner_redirect_helper.dart';
 import '../../Utilities/helper.dart';
 import '../../Routes/my_routes.dart';
 import '../../Controller/profile_controller.dart';
@@ -76,11 +78,16 @@ class HomeScreen extends StatelessWidget {
                           const SizedBox(height: 12),
                           Obx(() {
                             final topBanners = bannerController.getTopBanners('home');
+                            final homeBanners = controller.banners;
                             if (topBanners.isNotEmpty) {
-                              return BannerSliderWidget(banners: topBanners);
+                              final merged = _mergeHomeBanners(
+                                topBanners,
+                                homeBanners,
+                              );
+                              return BannerSliderWidget(banners: merged);
                             }
-                            if (controller.banners.isNotEmpty) {
-                              return _buildBannerSlider(context, controller.banners);
+                            if (homeBanners.isNotEmpty) {
+                              return _buildBannerSlider(context, homeBanners);
                             }
                             return const SizedBox.shrink();
                           }),
@@ -507,6 +514,44 @@ class HomeScreen extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  List<BannerItem> _mergeHomeBanners(
+    List<BannerItem> topBanners,
+    List<HomeBanner> homeBanners,
+  ) {
+    if (homeBanners.isEmpty) return topBanners;
+    final merged = List<BannerItem>.from(topBanners);
+    for (final hb in homeBanners) {
+      final hbUrl = (hb.imageUrl ?? '').trim();
+      final hbId = (hb.bannerId ?? '').trim();
+      final matchIdx = merged.indexWhere((item) {
+        final itemId = (item.bannerId ?? item.id ?? '').trim();
+        if (hbId.isNotEmpty && itemId.isNotEmpty && hbId == itemId) {
+          return true;
+        }
+        if (hbUrl.isNotEmpty && item.effectiveMediaUrl == hbUrl) {
+          return true;
+        }
+        return false;
+      });
+      if (matchIdx != -1) {
+        if (merged[matchIdx].effectiveTarget.isEmpty &&
+            (hb.linkUrl ?? '').trim().isNotEmpty) {
+          merged[matchIdx].linkUrl = hb.linkUrl!.trim();
+        }
+      } else {
+        merged.add(
+          BannerItem(
+            bannerId: hb.bannerId,
+            title: hb.title,
+            imageUrl: hb.imageUrl,
+            linkUrl: hb.linkUrl,
+          ),
+        );
+      }
+    }
+    return merged;
   }
 
   Widget _buildBannerSlider(BuildContext context, List<HomeBanner> banners) {
@@ -1158,26 +1203,68 @@ class _BannerSlider extends StatefulWidget {
 class _BannerSliderState extends State<_BannerSlider> {
   final PageController _pageController = PageController();
   int _currentPage = 0;
+  Timer? _timer;
 
   @override
   void initState() {
     super.initState();
-    if (widget.banners.length > 1) {
-      Future.delayed(const Duration(seconds: 3), _autoScroll);
-    }
+    _restartTimer();
   }
 
-  void _autoScroll() {
-    if (!mounted) return;
-    final next = (_currentPage + 1) % widget.banners.length;
-    _pageController.animateToPage(next, duration: const Duration(milliseconds: 400), curve: Curves.easeInOut);
-    Future.delayed(const Duration(seconds: 3), _autoScroll);
+  void _restartTimer() {
+    _timer?.cancel();
+    _timer = null;
+    if (widget.banners.length <= 1) return;
+
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!mounted || !_pageController.hasClients || widget.banners.length <= 1) {
+        return;
+      }
+      final next = (_currentPage + 1) % widget.banners.length;
+      _pageController.animateToPage(
+        next,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
+  bool _bannersChanged(List<HomeBanner> prev, List<HomeBanner> next) {
+    if (prev.length != next.length) return true;
+    for (int i = 0; i < prev.length; i++) {
+      if (prev[i].bannerId != next[i].bannerId ||
+          prev[i].imageUrl != next[i].imageUrl ||
+          prev[i].title != next[i].title ||
+          prev[i].linkUrl != next[i].linkUrl) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  @override
+  void didUpdateWidget(covariant _BannerSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_bannersChanged(oldWidget.banners, widget.banners)) {
+      if (_currentPage >= widget.banners.length) {
+        _currentPage = 0;
+        if (_pageController.hasClients && widget.banners.isNotEmpty) {
+          _pageController.jumpToPage(0);
+        }
+      }
+      _restartTimer();
+    }
   }
 
   @override
   void dispose() {
+    _timer?.cancel();
     _pageController.dispose();
     super.dispose();
+  }
+
+  void _handleHomeBannerTap(HomeBanner banner) {
+    BannerRedirectHelper.handleBannerTap(banner.linkUrl);
   }
 
   @override
@@ -1186,58 +1273,103 @@ class _BannerSliderState extends State<_BannerSlider> {
       children: [
         SizedBox(
           height: 160,
-          child: PageView.builder(
-            controller: _pageController,
-            itemCount: widget.banners.length,
-            onPageChanged: (i) => setState(() => _currentPage = i),
-            itemBuilder: (ctx, i) {
-              final banner = widget.banners[i];
-              return Container(
-                margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(color: AppTheme.bannerBgColor, borderRadius: BorderRadius.circular(16)),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Stack(
-                    children: [
-                      if (banner.imageUrl != null && banner.imageUrl!.isNotEmpty)
-                        Positioned.fill(
-                          child: CachedNetworkImage(
-                            imageUrl: banner.imageUrl!,
-                            fit: BoxFit.cover,
-                            placeholder: (c, u) => const ShimmerWidget(width: double.infinity, height: double.infinity),
-                            errorWidget: (c, u, e) => Image.asset(AppAssets.appLogo, fit: BoxFit.cover),
-                          ),
-                        ),
-                      Positioned(
-                        bottom: 0, left: 0, right: 0,
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [Colors.black.withValues(alpha: 0.6), Colors.transparent]),
-                          ),
-                          child: Text(banner.title ?? '', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              if (notification is ScrollStartNotification &&
+                  notification.dragDetails != null) {
+                _restartTimer();
+              }
+              return false;
             },
+            child: PageView.builder(
+              controller: _pageController,
+              itemCount: widget.banners.length,
+              onPageChanged: (i) {
+                if (_currentPage != i) {
+                  setState(() => _currentPage = i);
+                }
+              },
+              itemBuilder: (ctx, i) {
+                final banner = widget.banners[i];
+                return GestureDetector(
+                  onTap: () => _handleHomeBannerTap(banner),
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppTheme.bannerBgColor,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: Stack(
+                        children: [
+                          if (banner.imageUrl != null && banner.imageUrl!.isNotEmpty)
+                            Positioned.fill(
+                              child: CachedNetworkImage(
+                                imageUrl: banner.imageUrl!,
+                                fit: BoxFit.cover,
+                                placeholder: (c, u) => const ShimmerWidget(
+                                  width: double.infinity,
+                                  height: double.infinity,
+                                ),
+                                errorWidget: (c, u, e) =>
+                                    Image.asset(AppAssets.appLogo, fit: BoxFit.cover),
+                              ),
+                            ),
+                          Positioned(
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.bottomCenter,
+                                  end: Alignment.topCenter,
+                                  colors: [
+                                    Colors.black.withValues(alpha: 0.6),
+                                    Colors.transparent,
+                                  ],
+                                ),
+                              ),
+                              child: Text(
+                                banner.title ?? '',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: List.generate(widget.banners.length, (i) => AnimatedContainer(
-            duration: const Duration(milliseconds: 300),
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            width: _currentPage == i ? 12 : 6,
-            height: 6,
-            decoration: BoxDecoration(
-              color: _currentPage == i ? AppTheme.primaryDeepBlue : Colors.grey.shade400,
-              borderRadius: BorderRadius.circular(3),
+        if (widget.banners.length > 1)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(
+              widget.banners.length,
+              (i) => AnimatedContainer(
+                duration: const Duration(milliseconds: 300),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: _currentPage == i ? 12 : 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: _currentPage == i
+                      ? AppTheme.primaryDeepBlue
+                      : Colors.grey.shade400,
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
             ),
-          )),
-        ),
+          ),
         const SizedBox(height: 8),
       ],
     );

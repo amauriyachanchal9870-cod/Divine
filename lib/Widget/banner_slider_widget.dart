@@ -1,14 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:video_player/video_player.dart';
 import '../Model/screen_banner_model.dart';
-import '../Routes/my_routes.dart';
 import '../Utilities/app_fonts.dart';
 import '../Utilities/app_theme.dart';
+import '../Utilities/banner_redirect_helper.dart';
 
 class BannerSliderWidget extends StatefulWidget {
   final List<BannerItem> banners;
@@ -33,33 +31,54 @@ class _BannerSliderWidgetState extends State<BannerSliderWidget> {
   int _currentIndex = 0;
   Timer? _timer;
 
+  void _restartTimer() {
+    _timer?.cancel();
+    _timer = null;
+    if (widget.banners.length <= 1) return;
+
+    _timer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (!mounted || !_pageController.hasClients || widget.banners.length <= 1) {
+        return;
+      }
+      final nextIndex = (_currentIndex + 1) % widget.banners.length;
+      _pageController.animateToPage(
+        nextIndex,
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeInOut,
+      );
+    });
+  }
+
+  bool _bannersChanged(List<BannerItem> prev, List<BannerItem> next) {
+    if (prev.length != next.length) return true;
+    for (int i = 0; i < prev.length; i++) {
+      if (prev[i].id != next[i].id ||
+          prev[i].bannerId != next[i].bannerId ||
+          prev[i].effectiveMediaUrl != next[i].effectiveMediaUrl) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
-    _startTimer();
-  }
-
-  void _startTimer() {
-    if (widget.banners.length > 1) {
-      _timer?.cancel();
-      _timer = Timer.periodic(const Duration(seconds: 4), (timer) {
-        if (!mounted || !_pageController.hasClients) return;
-        int nextIndex = (_currentIndex + 1) % widget.banners.length;
-        _pageController.animateToPage(
-          nextIndex,
-          duration: const Duration(milliseconds: 500),
-          curve: Curves.easeInOut,
-        );
-      });
-    }
+    _restartTimer();
   }
 
   @override
   void didUpdateWidget(covariant BannerSliderWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.banners.length != widget.banners.length) {
-      _startTimer();
+    if (_bannersChanged(oldWidget.banners, widget.banners)) {
+      if (_currentIndex >= widget.banners.length) {
+        _currentIndex = 0;
+        if (_pageController.hasClients && widget.banners.isNotEmpty) {
+          _pageController.jumpToPage(0);
+        }
+      }
+      _restartTimer();
     }
   }
 
@@ -71,29 +90,7 @@ class _BannerSliderWidgetState extends State<BannerSliderWidget> {
   }
 
   void _handleBannerTap(BannerItem banner) {
-    final target = banner.effectiveTarget;
-    if (target.isEmpty) return;
-
-    if (target.contains('/campaigns') || target.contains('campaign_list')) {
-      Get.toNamed(MyRouters.ongoingCampaignScreen);
-    } else if (target.contains('/donate') || target.contains('donate')) {
-      Get.toNamed(MyRouters.chooseDaanTypeScreen);
-    } else if (target.contains('/ngos') || target.contains('ngos')) {
-      Get.toNamed(MyRouters.ngosScreen);
-    } else if (target.contains('/wallet') || target.contains('wallet')) {
-      Get.toNamed(MyRouters.walletScreen);
-    } else if (target.contains('/following') || target.contains('following')) {
-      Get.toNamed(MyRouters.followingNgosScreen);
-    } else {
-      // General fallback route check
-      try {
-        Get.toNamed(target);
-      } catch (e) {
-        if (kDebugMode) {
-          print("Route error: $e");
-        }
-      }
-    }
+    BannerRedirectHelper.handleBannerTap(banner.effectiveTarget);
   }
 
   @override
@@ -111,21 +108,32 @@ class _BannerSliderWidgetState extends State<BannerSliderWidget> {
             height: widget.height,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(16),
-              child: PageView.builder(
-                controller: _pageController,
-                itemCount: widget.banners.length,
-                onPageChanged: (index) {
-                  setState(() {
-                    _currentIndex = index;
-                  });
+              child: NotificationListener<ScrollNotification>(
+                onNotification: (notification) {
+                  if (notification is ScrollStartNotification &&
+                      notification.dragDetails != null) {
+                    _restartTimer();
+                  }
+                  return false;
                 },
-                itemBuilder: (context, index) {
-                  final banner = widget.banners[index];
-                  return GestureDetector(
-                    onTap: () => _handleBannerTap(banner),
-                    child: _BannerCardItem(banner: banner, height: widget.height),
-                  );
-                },
+                child: PageView.builder(
+                  controller: _pageController,
+                  itemCount: widget.banners.length,
+                  onPageChanged: (index) {
+                    if (_currentIndex != index) {
+                      setState(() {
+                        _currentIndex = index;
+                      });
+                    }
+                  },
+                  itemBuilder: (context, index) {
+                    final banner = widget.banners[index];
+                    return GestureDetector(
+                      onTap: () => _handleBannerTap(banner),
+                      child: _BannerCardItem(banner: banner, height: widget.height),
+                    );
+                  },
+                ),
               ),
             ),
           ),

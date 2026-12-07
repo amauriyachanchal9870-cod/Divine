@@ -29,9 +29,21 @@ class HomeData {
   factory HomeData.fromJson(Map<String, dynamic> json) {
     return HomeData(
       user: json['user'] != null ? HomeUser.fromJson(json['user']) : null,
-      banners: json['banners'] != null
-          ? (json['banners'] as List).map((e) => HomeBanner.fromJson(e)).toList()
-          : [],
+      banners: () {
+        final rawBanners = json['banners'];
+        if (rawBanners is List) {
+          return rawBanners
+              .whereType<Map>()
+              .map((e) => HomeBanner.fromJson(Map<String, dynamic>.from(e)))
+              .toList();
+        }
+        if (json['banner'] is Map) {
+          return [
+            HomeBanner.fromJson(Map<String, dynamic>.from(json['banner'] as Map)),
+          ];
+        }
+        return <HomeBanner>[];
+      }(),
       categories: json['categories'] != null
           ? (json['categories'] as List).map((e) => HomeCategory.fromJson(e)).toList()
           : [],
@@ -88,12 +100,39 @@ class HomeBanner {
 
   HomeBanner({this.bannerId, this.title, this.imageUrl, this.linkUrl});
 
+  static String? _resolveTargetLink(Map<String, dynamic> json) {
+    final candidates = [
+      json['linkUrl'],
+      json['redirectLink'],
+      json['destinationUrl'],
+      json['targetUrl'],
+      json['targetRoute'],
+    ];
+
+    String? firstNonEmpty;
+    for (final raw in candidates) {
+      if (raw == null) continue;
+      final value = raw.toString().trim();
+      if (value.isEmpty || value.toLowerCase() == 'null') continue;
+      firstNonEmpty ??= value;
+      final lower = value.toLowerCase();
+      if (lower.startsWith('http://') || lower.startsWith('https://')) {
+        return value;
+      }
+    }
+    return firstNonEmpty;
+  }
+
   factory HomeBanner.fromJson(Map<String, dynamic> json) {
     return HomeBanner(
-      bannerId: json['bannerId'],
-      title: json['title'],
-      imageUrl: json['imageUrl'],
-      linkUrl: json['linkUrl'],
+      bannerId: (json['bannerId'] ?? json['_id'] ?? json['id'])?.toString(),
+      title: json['title']?.toString(),
+      imageUrl: (json['imageUrl'] ??
+              json['mediaUrl'] ??
+              json['bannerImage'] ??
+              json['image'])
+          ?.toString(),
+      linkUrl: _resolveTargetLink(json),
     );
   }
 }
