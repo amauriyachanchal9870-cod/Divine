@@ -663,68 +663,90 @@ class _MyCampaignsScreenState extends State<MyCampaignsScreen> {
                           isCompleted: c.isCompleted,
                         );
 
-                        // In Completed tab: do not show Edit or Activate/Deactivate button
+                        // In Completed tab: show only Review and Request Withdrawal in a single horizontal row
                         if (isCompletedTab) {
-                          return Column(
+                          final bool showRequestWithdrawal =
+                              controller.selectedCampaignTab.value == 'Completed';
+                          if (!showReview && !showRequestWithdrawal) {
+                            return const SizedBox.shrink();
+                          }
+                          return Row(
                             children: [
-                              SizedBox(
-                                width: double.infinity,
-                                height: 44,
-                                child: OutlinedButton(
-                                  style: OutlinedButton.styleFrom(
-                                    side: BorderSide(color: AppTheme.primaryDeepBlue),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                    elevation: 0,
-                                  ),
-                                  onPressed: () {
-                                    Get.toNamed(MyRouters.campaignDetailsScreen, arguments: c.sId);
-                                  },
-                                  child: Text(
-                                    AppString.viewDetails.tr,
-                                    style: TextStyle(
-                                      color: AppTheme.primaryDeepBlue,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (showReview) ...[
-                                const SizedBox(height: 10),
-                                SizedBox(
-                                  width: double.infinity,
-                                  height: 40,
-                                  child: OutlinedButton.icon(
-                                    style: OutlinedButton.styleFrom(
-                                      side: BorderSide(color: AppTheme.primaryDeepBlue),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                    ),
-                                    onPressed: () {
-                                      showCampaignReviewBottomSheet(
-                                        context: context,
-                                        campaignId: (c.campaignId != null && c.campaignId!.isNotEmpty) ? c.campaignId! : (c.sId ?? ''),
-                                        campaignTitle: c.title,
-                                        onSuccess: () => controller.fetchMyCampaigns(forceRefresh: true),
-                                      );
-                                    },
-                                    icon: Icon(
-                                      Icons.star_outline,
-                                      size: 16,
-                                      color: AppTheme.primaryDeepBlue,
-                                    ),
-                                    label: Text(
-                                      "Review",
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
+                              if (showReview)
+                                Expanded(
+                                  flex: showRequestWithdrawal ? 2 : 1,
+                                  child: SizedBox(
+                                    height: 40,
+                                    child: OutlinedButton.icon(
+                                      style: OutlinedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                                        side: BorderSide(color: AppTheme.primaryDeepBlue),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                      ),
+                                      onPressed: () {
+                                        showCampaignReviewBottomSheet(
+                                          context: context,
+                                          campaignId: (c.campaignId != null && c.campaignId!.isNotEmpty) ? c.campaignId! : (c.sId ?? ''),
+                                          campaignTitle: c.title,
+                                          onSuccess: () => controller.fetchMyCampaigns(forceRefresh: true),
+                                        );
+                                      },
+                                      icon: Icon(
+                                        Icons.star_outline,
+                                        size: 14,
                                         color: AppTheme.primaryDeepBlue,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      label: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          "Review",
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            color: AppTheme.primaryDeepBlue,
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ],
+                              if (showReview && showRequestWithdrawal)
+                                const SizedBox(width: 8),
+                              if (showRequestWithdrawal)
+                                Expanded(
+                                  flex: 3,
+                                  child: SizedBox(
+                                    height: 40,
+                                    child: ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                                        backgroundColor: AppTheme.primaryDeepBlue,
+                                        foregroundColor: Colors.white,
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                        elevation: 0,
+                                      ),
+                                      onPressed: () {
+                                        Get.toNamed(
+                                          MyRouters.campaignWithdrawalRequestScreen,
+                                          arguments: c,
+                                        );
+                                      },
+                                      child: const FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          'Request Withdrawal',
+                                          maxLines: 1,
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                             ],
                           );
                         }

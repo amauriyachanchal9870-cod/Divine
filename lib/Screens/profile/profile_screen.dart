@@ -214,6 +214,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ),
 
                   const SizedBox(height: 24),
+
+                  // Bank & Withdrawals Group
+                  Text(
+                    'Bank & Withdrawals',
+                    style: AppFonts.semiBoldText.copyWith(fontSize: 14, color: AppTheme.hintTextColor),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: AppTheme.whiteColor,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.fieldBorderColor.withValues(alpha: 0.6)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.blackColor.withValues(alpha: 0.015),
+                          blurRadius: 8,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      children: [
+                        _buildMenuTile(
+                          '',
+                          'Bank Account',
+                          () => Get.toNamed(MyRouters.bankAccountScreen),
+                          iconData: Icons.account_balance_outlined,
+                        ),
+                        _buildMenuTile(
+                          '',
+                          'Withdrawal Requests',
+                          () => Get.toNamed(MyRouters.withdrawalRequestsScreen),
+                          iconData: Icons.receipt_long_outlined,
+                          showDivider: false,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
                   
                   // Info & Support Group
                   Text(

@@ -9,6 +9,7 @@ import '../../Controller/follows_controller.dart';
 import '../../Controller/notification_controller.dart';
 import '../../Controller/banner_controller.dart';
 import '../../Widget/banner_slider_widget.dart';
+import '../../Widget/custom_drawer/custom_profile_drawer.dart';
 import '../../Model/home_model.dart';
 import '../../Model/screen_banner_model.dart';
 import '../../Utilities/app_theme.dart';
@@ -144,7 +145,7 @@ class HomeScreen extends StatelessWidget {
             GestureDetector(
               onTap: () {
                 if (controller.isLoading.value) return;
-                mainNavKey.currentState?.changeTab(4);
+                CustomProfileDrawer.show(context);
               },
               child: ClipOval(
                 child: profilePhoto.isNotEmpty

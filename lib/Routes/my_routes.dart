@@ -76,6 +76,15 @@ import '../Screens/banner_request/select_campaign_screen.dart';
 import '../Screens/banner_request/select_banner_location_screen.dart';
 import '../Screens/banner_request/banner_request_success_screen.dart';
 import '../Screens/coming_soon_screen.dart';
+import '../modules/bank_account/bindings/bank_account_binding.dart';
+import '../modules/bank_account/views/add_bank_account_screen.dart';
+import '../modules/bank_account/views/bank_account_screen.dart';
+import '../modules/withdrawal/bindings/withdrawal_binding.dart';
+import '../modules/withdrawal/views/campaign_withdrawal_request_screen.dart';
+import '../modules/withdrawal/views/request_withdrawal_screen.dart';
+import '../modules/withdrawal/views/withdrawal_details_screen.dart';
+import '../modules/withdrawal/views/withdrawal_requests_screen.dart';
+import '../modules/withdrawal/views/withdrawal_submitted_screen.dart';
 
 class MyRouters {
   static var splash = "/splash";
@@ -150,6 +159,15 @@ class MyRouters {
   static var selectCampaignScreen = "/selectCampaignScreen";
   static var selectBannerLocationScreen = "/selectBannerLocationScreen";
   static var bannerRequestSuccessScreen = "/bannerRequestSuccessScreen";
+
+  // Withdrawal & Bank Account Management
+  static var requestWithdrawalScreen = "/requestWithdrawalScreen";
+  static var campaignWithdrawalRequestScreen = "/campaignWithdrawalRequestScreen";
+  static var withdrawalSubmittedScreen = "/withdrawalSubmittedScreen";
+  static var withdrawalRequestsScreen = "/withdrawalRequestsScreen";
+  static var withdrawalDetailsScreen = "/withdrawalDetailsScreen";
+  static var bankAccountScreen = "/bankAccountScreen";
+  static var addBankAccountScreen = "/addBankAccountScreen";
 
   static var route = [
     GetPage(name: '/', page: () => const SplashScreen()),
@@ -314,6 +332,43 @@ class MyRouters {
     GetPage(
       name: "/bannerRequestSuccessScreen",
       page: () => const BannerRequestSuccessScreen(),
+    ),
+
+    // Withdrawal & Bank Account Management Flow
+    GetPage(
+      name: "/requestWithdrawalScreen",
+      page: () => const RequestWithdrawalScreen(),
+      binding: WithdrawalBinding(),
+    ),
+    GetPage(
+      name: "/campaignWithdrawalRequestScreen",
+      page: () => const CampaignWithdrawalRequestScreen(),
+      binding: WithdrawalBinding(),
+    ),
+    GetPage(
+      name: "/withdrawalSubmittedScreen",
+      page: () => const WithdrawalSubmittedScreen(),
+      binding: WithdrawalBinding(),
+    ),
+    GetPage(
+      name: "/withdrawalRequestsScreen",
+      page: () => const WithdrawalRequestsScreen(),
+      binding: WithdrawalBinding(),
+    ),
+    GetPage(
+      name: "/withdrawalDetailsScreen",
+      page: () => const WithdrawalDetailsScreen(),
+      binding: WithdrawalBinding(),
+    ),
+    GetPage(
+      name: "/bankAccountScreen",
+      page: () => const BankAccountScreen(),
+      binding: BankAccountBinding(),
+    ),
+    GetPage(
+      name: "/addBankAccountScreen",
+      page: () => const AddBankAccountScreen(),
+      binding: BankAccountBinding(),
     ),
   ];
 }

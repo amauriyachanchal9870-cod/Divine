@@ -62,6 +62,22 @@ class ApiUrls{
   static const String followersUrl = "$apiBaseUrl/donor/followers";
   static const String followingUrl = "$apiBaseUrl/donor/following";
   static const String masterSettingsUrl = "$apiBaseUrl/master-settings";
+
+  // Withdrawals & Bank Accounts
+  static String campaignWithdrawalPreviewUrl(String campaignId) =>
+      "$apiBaseUrl/withdrawals/campaign/${Uri.encodeComponent(campaignId)}";
+  static const String submitWithdrawalRequestUrl =
+      "$apiBaseUrl/withdrawals/requests";
+  static String withdrawalRequestsUrl(String status) =>
+      "$apiBaseUrl/withdrawals/requests?status=${Uri.encodeQueryComponent(status)}";
+  static String withdrawalRequestDetailsUrl(String id) =>
+      "$apiBaseUrl/withdrawals/requests/${Uri.encodeComponent(id)}";
+  static const String bankAccountsUrl = "$apiBaseUrl/withdrawals/bank-accounts";
+  static String bankAccountByIdUrl(String bankId) =>
+      "$apiBaseUrl/withdrawals/bank-accounts/${Uri.encodeComponent(bankId)}";
+  static String setDefaultBankAccountUrl(String bankId) =>
+      "$apiBaseUrl/withdrawals/bank-accounts/${Uri.encodeComponent(bankId)}/set-default";
+
   static const String razorpayKey = "rzp_test_TWj8ZkqNeZ488K";
 
   /// ImgBB API key for image uploads (permanent, works in India without ISP blocks).

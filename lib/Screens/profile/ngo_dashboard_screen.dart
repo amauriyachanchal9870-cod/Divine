@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:loading_animation_widget/loading_animation_widget.dart';
 import '../../Controller/ngo_dashboard_controller.dart';
 import '../../Model/ngo_dashboard_model.dart';
+import '../../Routes/my_routes.dart';
 import '../../Utilities/app_assets.dart';
 import '../../Utilities/app_fonts.dart';
 import '../../Utilities/app_theme.dart';
@@ -98,7 +99,11 @@ class _NgoDashboardScreenState extends State<NgoDashboardScreen> {
                 _buildSummarySection(summary),
                 const SizedBox(height: 24),
 
-                // 3. Recent Donations List
+                // 3. Quick Actions
+                _buildQuickActionsSection(),
+                const SizedBox(height: 24),
+
+                // 4. Recent Donations List
                 _buildRecentDonationsSection(recentDonations),
                 const SizedBox(height: 24),
               ],
@@ -380,43 +385,10 @@ class _NgoDashboardScreenState extends State<NgoDashboardScreen> {
         ),
         const SizedBox(height: 12),
 
-        // 4 Grid KPI Cards
+        // Single horizontal row of 3 statistics
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: _buildKpiCard(
-                title: "Campaign Total",
-                value: "₹${formatPrice(summary?.campaignDonationsTotal ?? 0)}",
-                icon: Icons.campaign_rounded,
-                iconColor: const Color(0xFF0284C7),
-                bgColor: const Color(0xFFE0F2FE),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildKpiCard(
-                title: "Active Campaigns",
-                value: "${summary?.activeCampaignsCount ?? 0}",
-                icon: Icons.flag_rounded,
-                iconColor: const Color(0xFFD97706),
-                bgColor: const Color(0xFFFEF3C7),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildKpiCard(
-                title: "Dan Total",
-                value: "₹${formatPrice(summary?.danDonationsTotal ?? 0)}",
-                icon: Icons.volunteer_activism_rounded,
-                iconColor: const Color(0xFF16A34A),
-                bgColor: const Color(0xFFDCFCE7),
-              ),
-            ),
-            const SizedBox(width: 12),
             Expanded(
               child: _buildKpiCard(
                 title: "Total Campaigns",
@@ -426,9 +398,161 @@ class _NgoDashboardScreenState extends State<NgoDashboardScreen> {
                 bgColor: const Color(0xFFEDE9FE),
               ),
             ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _buildKpiCard(
+                title: "Active Campaigns",
+                value: "${summary?.activeCampaignsCount ?? 0}",
+                icon: Icons.flag_rounded,
+                iconColor: const Color(0xFFD97706),
+                bgColor: const Color(0xFFFEF3C7),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _buildKpiCard(
+                title: "Donation Total",
+                value: summary?.formattedTotalDonations ??
+                    "₹${formatPrice(summary?.totalDonationsReceived ?? 0)}",
+                icon: Icons.volunteer_activism_rounded,
+                iconColor: const Color(0xFF16A34A),
+                bgColor: const Color(0xFFDCFCE7),
+              ),
+            ),
           ],
         ),
       ],
+    );
+  }
+
+  Widget _buildQuickActionsSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          "Quick Actions",
+          style: AppFonts.titleStyle.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+            color: const Color(0xFF1E293B),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _buildQuickActionItem(
+                label: "Create\nCampaign",
+                icon: Icons.add_circle_rounded,
+                iconColor: AppTheme.primaryDeepBlue,
+                bgColor: AppTheme.blueLightBg,
+                onTap: () => Get.toNamed(MyRouters.raiseCampaignWizardScreen),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _buildQuickActionItem(
+                label: "My\nCampaigns",
+                icon: Icons.campaign_rounded,
+                iconColor: const Color(0xFFD97706),
+                bgColor: const Color(0xFFFEF3C7),
+                onTap: () => Get.toNamed(MyRouters.myCampaignsScreen),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _buildQuickActionItem(
+                label: "Request\nWithdrawal",
+                icon: Icons.currency_rupee_rounded,
+                iconColor: const Color(0xFF16A34A),
+                bgColor: const Color(0xFFDCFCE7),
+                onTap: () => Get.toNamed(MyRouters.requestWithdrawalScreen),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _buildQuickActionItem(
+                label: "Withdrawal\nRequests",
+                icon: Icons.receipt_long_rounded,
+                iconColor: const Color(0xFF7C3AED),
+                bgColor: const Color(0xFFEDE9FE),
+                onTap: () => Get.toNamed(MyRouters.withdrawalRequestsScreen),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildIconTileBox({
+    required IconData icon,
+    required Color iconColor,
+    required Color bgColor,
+  }) {
+    return Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: AppTheme.fieldBorderColor.withValues(alpha: 0.7),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Center(
+        child: Container(
+          width: 34,
+          height: 34,
+          decoration: BoxDecoration(
+            color: bgColor,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, color: iconColor, size: 20),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickActionItem({
+    required String label,
+    required IconData icon,
+    required Color iconColor,
+    required Color bgColor,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Column(
+        children: [
+          _buildIconTileBox(
+            icon: icon,
+            iconColor: iconColor,
+            bgColor: bgColor,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppFonts.mediumText.copyWith(
+              fontSize: 11.5,
+              color: const Color(0xFF1E293B),
+              height: 1.25,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -439,54 +563,37 @@ class _NgoDashboardScreenState extends State<NgoDashboardScreen> {
     required Color iconColor,
     required Color bgColor,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.fieldBorderColor.withValues(alpha: 0.6)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
+    return Column(
+      children: [
+        _buildIconTileBox(
+          icon: icon,
+          iconColor: iconColor,
+          bgColor: bgColor,
+        ),
+        const SizedBox(height: 8),
+        Text(
+          value,
+          textAlign: TextAlign.center,
+          style: AppFonts.semiBoldText.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: const Color(0xFF1E293B),
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                title,
-                style: AppFonts.regularText.copyWith(
-                  fontSize: 11,
-                  color: AppTheme.textGrey500,
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: bgColor,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(icon, color: iconColor, size: 12),
-              ),
-            ],
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const SizedBox(height: 2),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: AppFonts.regularText.copyWith(
+            fontSize: 10.5,
+            color: AppTheme.textGrey500,
           ),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: AppFonts.semiBoldText.copyWith(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF1E293B),
-            ),
-          ),
-        ],
-      ),
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ],
     );
   }
 
