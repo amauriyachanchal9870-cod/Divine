@@ -1259,9 +1259,40 @@ void main() {
       expect(find.text('#SUP-99887766'), findsOneWidget);
     });
 
-    testWidgets('CreateBannerRequestScreen hides Campaign and My Profile for Donor and Corporate roles',
+    testWidgets('CreateBannerRequestScreen hides entire Banner For section for Individual / Donor roles',
         (tester) async {
-      SharedPreferences.setMockInitialValues({'role': 'donor', 'loginUserID': 'donor_1'});
+      for (final role in ['donor', 'individual']) {
+        Get.reset();
+        Get.testMode = true;
+        SharedPreferences.setMockInitialValues({'role': role, 'loginUserID': '${role}_1'});
+        Get.put(BannerRequestController(
+          requestService: MockBannerRequestService(),
+          supportService: MockBannerSupportService(),
+        ));
+        await tester.pumpWidget(
+          GetMaterialApp(
+            translations: AppTranslations(),
+            locale: const Locale('en', 'US'),
+            getPages: MyRouters.route,
+            home: const CreateBannerRequestScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Banner For', findRichText: true), findsNothing);
+        expect(find.text('Link'), findsNothing);
+        expect(find.text('Campaign'), findsNothing);
+        expect(find.text('My Profile'), findsNothing);
+        expect(
+          find.textContaining('Destination Link', findRichText: true),
+          findsOneWidget,
+        );
+      }
+
+      // Corporate continues showing Banner For with Link option
+      Get.reset();
+      Get.testMode = true;
+      SharedPreferences.setMockInitialValues({'role': 'corporate', 'loginUserID': 'corp_1'});
       Get.put(BannerRequestController(
         requestService: MockBannerRequestService(),
         supportService: MockBannerSupportService(),
@@ -1276,6 +1307,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      expect(
+        find.textContaining('Banner For', findRichText: true),
+        findsOneWidget,
+      );
       expect(find.text('Link'), findsOneWidget);
       expect(find.text('Campaign'), findsNothing);
       expect(find.text('My Profile'), findsNothing);
@@ -1326,8 +1361,13 @@ void main() {
       expect(find.text('Annual Charity Gala'), findsOneWidget);
     });
 
-    testWidgets('MyBannerRequestsScreen filters Pending, Live, and Rejected tabs',
+    testWidgets('MyBannerRequestsScreen filters Pending, Live, and Rejected tabs with uniform font size and horizontal scroll',
         (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
       Get.put(BannerRequestController(
         requestService: MockBannerRequestService(),
         supportService: MockBannerSupportService(),
@@ -1342,12 +1382,31 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('All (4)'), findsOneWidget);
-      expect(find.text('Pending (1)'), findsOneWidget);
-      expect(find.text('Live (2)'), findsOneWidget);
-      expect(find.text('Rejected (1)'), findsOneWidget);
-      expect(find.text('Expired (0)'), findsOneWidget);
+      const tabLabels = [
+        'All (4)',
+        'Pending (1)',
+        'Live (2)',
+        'Rejected (1)',
+        'Expired (0)',
+      ];
+      final fontSizes = <double?>[];
+      for (final label in tabLabels) {
+        final finder = find.text(label);
+        expect(finder, findsOneWidget);
+        fontSizes.add(tester.widget<Text>(finder).style?.fontSize);
+      }
+      expect(fontSizes.toSet(), equals(<double?>{11.5}));
 
+      // Confirm tabs sit inside a horizontal SingleChildScrollView and can scroll on narrow screens
+      final horizontalScrollFinder = find.byWidgetPredicate(
+        (w) => w is SingleChildScrollView && w.scrollDirection == Axis.horizontal,
+      );
+      expect(horizontalScrollFinder, findsOneWidget);
+      await tester.ensureVisible(find.text('Expired (0)'));
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(find.text('Rejected (1)'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Rejected (1)'));
       await tester.pumpAndSettle();
       expect(find.text('Health & Nutrition'), findsOneWidget);

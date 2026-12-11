@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../Controller/banner_request_controller.dart';
 import '../../Model/banner_support/banner_request_model.dart';
+import '../../Model/banner_support/banner_user_role.dart';
 import '../../Model/banner_support/user_support_model.dart';
 import '../../Routes/my_routes.dart';
 import '../../Services/banner_support/banner_image_crop_service.dart';
@@ -205,14 +206,17 @@ class _CreateBannerRequestScreenState extends State<CreateBannerRequestScreen> {
                     _buildUsingSupportSection(activeSupport),
                     const SizedBox(height: 20),
 
-                    // Banner For (role-based)
-                    _buildSectionLabel('Banner For', required: true),
-                    const SizedBox(height: 8),
-                    _buildBannerForSelector(
-                      allowedOptions: allowedBannerFor,
-                      selected: selectedBannerFor,
-                    ),
-                    const SizedBox(height: 18),
+                    // Banner For (role-based; hidden for Individual / Donor)
+                    if (controller.currentUserRole.value !=
+                        BannerUserRole.individual) ...[
+                      _buildSectionLabel('Banner For', required: true),
+                      const SizedBox(height: 8),
+                      _buildBannerForSelector(
+                        allowedOptions: allowedBannerFor,
+                        selected: selectedBannerFor,
+                      ),
+                      const SizedBox(height: 18),
+                    ],
 
                     // Conditional target input
                     if (selectedBannerFor == BannerForType.campaign) ...[

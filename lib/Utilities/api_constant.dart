@@ -62,6 +62,7 @@ class ApiUrls{
   static const String followersUrl = "$apiBaseUrl/donor/followers";
   static const String followingUrl = "$apiBaseUrl/donor/following";
   static const String masterSettingsUrl = "$apiBaseUrl/master-settings";
+  static const String supportSettingsUrl = "$apiBaseUrl/admin/content/support-settings";
 
   // Withdrawals & Bank Accounts
   static String campaignWithdrawalPreviewUrl(String campaignId) =>

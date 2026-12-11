@@ -286,44 +286,62 @@ class _MyBannerRequestsScreenState extends State<MyBannerRequestsScreen> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Container(
+        width: double.infinity,
         padding: const EdgeInsets.all(4),
         decoration: BoxDecoration(
           color: AppTheme.greyBg100,
           borderRadius: BorderRadius.circular(12),
         ),
-        child: Row(
-          children: [
-            _buildTab(
-              label: 'All (${controller.allRequestsCount})',
-              isSelected: activeTab == BannerRequestFilterTab.all,
-              onTap: () =>
-                  controller.setRequestFilter(BannerRequestFilterTab.all),
-            ),
-            _buildTab(
-              label: 'Pending (${controller.pendingRequestsCount})',
-              isSelected: activeTab == BannerRequestFilterTab.pending,
-              onTap: () =>
-                  controller.setRequestFilter(BannerRequestFilterTab.pending),
-            ),
-            _buildTab(
-              label: 'Live (${controller.liveRequestsCount})',
-              isSelected: activeTab == BannerRequestFilterTab.live,
-              onTap: () =>
-                  controller.setRequestFilter(BannerRequestFilterTab.live),
-            ),
-            _buildTab(
-              label: 'Rejected (${controller.rejectedRequestsCount})',
-              isSelected: activeTab == BannerRequestFilterTab.rejected,
-              onTap: () =>
-                  controller.setRequestFilter(BannerRequestFilterTab.rejected),
-            ),
-            _buildTab(
-              label: 'Expired (${controller.expiredRequestsCount})',
-              isSelected: activeTab == BannerRequestFilterTab.expired,
-              onTap: () =>
-                  controller.setRequestFilter(BannerRequestFilterTab.expired),
-            ),
-          ],
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildTab(
+                      label: 'All (${controller.allRequestsCount})',
+                      isSelected: activeTab == BannerRequestFilterTab.all,
+                      onTap: () => controller.setRequestFilter(
+                        BannerRequestFilterTab.all,
+                      ),
+                    ),
+                    _buildTab(
+                      label: 'Pending (${controller.pendingRequestsCount})',
+                      isSelected: activeTab == BannerRequestFilterTab.pending,
+                      onTap: () => controller.setRequestFilter(
+                        BannerRequestFilterTab.pending,
+                      ),
+                    ),
+                    _buildTab(
+                      label: 'Live (${controller.liveRequestsCount})',
+                      isSelected: activeTab == BannerRequestFilterTab.live,
+                      onTap: () => controller.setRequestFilter(
+                        BannerRequestFilterTab.live,
+                      ),
+                    ),
+                    _buildTab(
+                      label: 'Rejected (${controller.rejectedRequestsCount})',
+                      isSelected: activeTab == BannerRequestFilterTab.rejected,
+                      onTap: () => controller.setRequestFilter(
+                        BannerRequestFilterTab.rejected,
+                      ),
+                    ),
+                    _buildTab(
+                      label: 'Expired (${controller.expiredRequestsCount})',
+                      isSelected: activeTab == BannerRequestFilterTab.expired,
+                      onTap: () => controller.setRequestFilter(
+                        BannerRequestFilterTab.expired,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       ),
     );
@@ -334,27 +352,24 @@ class _MyBannerRequestsScreenState extends State<MyBannerRequestsScreen> {
     required bool isSelected,
     required VoidCallback onTap,
   }) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 3),
-          decoration: BoxDecoration(
-            color: isSelected ? AppTheme.primaryDeepBlue : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? AppTheme.primaryDeepBlue : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          softWrap: false,
+          style: AppFonts.semiBoldText.copyWith(
+            fontSize: 11.5,
+            color: isSelected ? Colors.white : AppTheme.subTextColor,
           ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              label,
-              style: AppFonts.semiBoldText.copyWith(
-                fontSize: 11.5,
-                color: isSelected ? Colors.white : AppTheme.subTextColor,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ),
+          textAlign: TextAlign.center,
         ),
       ),
     );

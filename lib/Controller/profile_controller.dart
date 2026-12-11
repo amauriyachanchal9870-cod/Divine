@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../Model/profile_model.dart';
+import '../Model/support_settings_model.dart';
 import '../Model/support_ticket_model.dart';
 import '../Model/coupon_model.dart';
 import '../Model/referral_model.dart';
@@ -20,6 +21,12 @@ import 'home_controller.dart';
 import 'wallet_controller.dart';
 
 class ProfileController extends GetxController {
+  final Future<dynamic> Function(String url)? _supportSettingsFetcher;
+
+  ProfileController({
+    Future<dynamic> Function(String url)? supportSettingsFetcher,
+  }) : _supportSettingsFetcher = supportSettingsFetcher;
+
   var isLoading = false.obs;
   var profileData = Rxn<ProfileData>();
 
@@ -32,6 +39,11 @@ class ProfileController extends GetxController {
 
   var ticketsList = <SupportTicket>[].obs;
   var isTicketsLoading = false.obs;
+
+  var supportSettings = Rxn<SupportSettingsData>();
+  var faqList = <SupportFaqItem>[].obs;
+  var isFaqsLoading = false.obs;
+  var faqsErrorMessage = ''.obs;
 
   var couponsList = <Coupon>[].obs;
   var isCouponsLoading = false.obs;
@@ -655,6 +667,52 @@ class ProfileController extends GetxController {
       debugPrint("Error fetching tickets list: $e");
     } finally {
       isTicketsLoading.value = false;
+    }
+  }
+
+  Future<void> fetchSupportSettings({bool forceRefresh = false}) async {
+    if (isFaqsLoading.value) return;
+    if (!forceRefresh && faqList.isNotEmpty) return;
+
+    _safeSetLoading(isFaqsLoading, true);
+    faqsErrorMessage.value = '';
+    try {
+      final fetcher = _supportSettingsFetcher;
+      final response = fetcher != null
+          ? await fetcher(ApiUrls.supportSettingsUrl)
+          : await Repositories().getApi(
+              context: null,
+              url: ApiUrls.supportSettingsUrl,
+            );
+
+      if (response == null) {
+        faqsErrorMessage.value = 'Unable to load FAQs.';
+        return;
+      }
+
+      final dynamic decoded =
+          response is String ? jsonDecode(response) : response;
+      if (decoded is! Map) {
+        faqsErrorMessage.value = 'Invalid FAQs response.';
+        return;
+      }
+
+      final model = SupportSettingsModel.fromJson(
+        Map<String, dynamic>.from(decoded),
+      );
+      if (model.status && model.data != null) {
+        supportSettings.value = model.data;
+        faqList.assignAll(model.data!.activeSortedFaqs);
+      } else {
+        faqsErrorMessage.value = model.message?.trim().isNotEmpty == true
+            ? model.message!.trim()
+            : 'Unable to load FAQs.';
+      }
+    } catch (e) {
+      debugPrint("Error fetching support settings: $e");
+      faqsErrorMessage.value = 'Unable to load FAQs.';
+    } finally {
+      _safeSetLoading(isFaqsLoading, false);
     }
   }
 
